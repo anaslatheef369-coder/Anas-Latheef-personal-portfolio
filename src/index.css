@@ -5,22 +5,72 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-canvas text-text-main font-sans antialiased selection:bg-status-red selection:text-white;
+  html {
+    scroll-behavior: smooth;
+    background-color: #05040A;
   }
-  
+
+  body {
+    @apply bg-canvas text-text-main font-sans antialiased selection:bg-cosmic-orange/40 selection:text-white overflow-x-hidden;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     @apply font-display tracking-tight;
+  }
+
+  /* Custom sleek solar scrollbar */
+  ::-webkit-scrollbar {
+    width: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #05040A;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #FF6B1A, #FF3D5A);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #FFB84D, #FF6B1A);
   }
 }
 
 @layer utilities {
   .glass-panel {
-    @apply bg-surface backdrop-blur-[16px] border border-border;
+    @apply bg-surface backdrop-blur-[18px] border border-border;
   }
-  
-  /* Abstract noise texture */
+
+  .text-solar-gradient {
+    background: linear-gradient(135deg, #FFF5EB 0%, #FFB84D 45%, #FF6B1A 85%, #FF3D5A 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .text-ember-gradient {
+    background: linear-gradient(90deg, #FFB84D 0%, #FF6B1A 55%, #FF3D5A 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .bg-solar-gradient {
+    background: linear-gradient(135deg, #FF6B1A 0%, #FF3D5A 100%);
+  }
+
+  .solar-ring-glow {
+    box-shadow: 0 0 28px rgba(255, 107, 26, 0.35), inset 0 0 18px rgba(255, 184, 77, 0.12);
+  }
+
+  /* Subtle cosmic film grain */
   .bg-noise {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.04'/%3E%3C/svg%3E");
+  }
+
+  .perspective-1400 {
+    perspective: 1400px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
   }
 }
