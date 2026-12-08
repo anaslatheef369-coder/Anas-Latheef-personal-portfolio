@@ -8,9 +8,12 @@ const KYH_POINTER_CURSOR_URI =
   'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFF3AE%22%2F%3E%3Cstop%20offset%3D%220.45%22%20stop-color%3D%22%23FFD24C%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23FF5C8D%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23p)%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%221.45%22%2F%3E%3C%2Fsvg%3E") 2 2, pointer';
 
 const CONFETTI_COLORS = ['#FFD24C', '#FFF0A6', '#FF8C42', '#FF5C8D', '#38F2D6', '#9B87FF'];
+const ANTARCTIC_ICE_COLORS = ['#E8FFFF', '#7CFFF9', '#57B8FF', '#BCEBFF', '#FFFFFF'];
 
 const SLIDE_QUIPS = ['Wheee!', 'Belly slide!', 'Warp slide!'];
+const ANTARCTIC_SLIDE_QUIPS = ['Ice slide! ❄️', 'Glacier glide!', 'Wheee! 🧊'];
 const POKE_QUIPS = ['Squawk!', 'Candy gold!', 'To orbit!'];
+const ANTARCTIC_POKE_QUIPS = ['Brrr! ❄️', 'Antarctica! 🧊', 'Aurora time! ✨'];
 const PET_QUIPS = ['♥', '*happy flap*', '✨'];
 const JUMP_QUIPS = ['!', 'eep!', '✦'];
 
@@ -76,6 +79,23 @@ function chainToPath(pts) {
   return d;
 }
 
+function createSnowflakes(count = 54) {
+  const flakes = [];
+  for (let i = 0; i < count; i++) {
+    flakes.push({
+      x: Math.random() * (typeof window !== 'undefined' ? window.innerWidth : 1440),
+      y: Math.random() * (typeof window !== 'undefined' ? window.innerHeight : 900),
+      r: 1.4 + Math.random() * 2.8,
+      vy: 28 + Math.random() * 52,
+      vx: -12 + Math.random() * 24,
+      swayPhase: Math.random() * Math.PI * 2,
+      crystal: i % 4 === 0,
+      alpha: 0.4 + Math.random() * 0.55,
+    });
+  }
+  return flakes;
+}
+
 export const CustomCursor = ({ companionMode = 'penguin' }) => {
   const [enabled] = useState(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -86,6 +106,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
   });
   const [bubble, setBubble] = useState(null); // { text, key }
   const [chatText, setChatText] = useState('');
+  const [antarcticActive, setAntarcticActive] = useState(false);
 
   // Direct DOM refs — ZERO React re-renders on pointermove!
   const companionGroupRef = useRef(null);
@@ -104,21 +125,71 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
   const burstCanvasRef = useRef(null);
 
   const companionModeRef = useRef(companionMode);
+  const antarcticRef = useRef(false);
 
   useEffect(() => {
     companionModeRef.current = companionMode;
   }, [companionMode]);
 
+  useEffect(() => {
+    antarcticRef.current = antarcticActive;
+  }, [antarcticActive]);
+
   const particlesRef = useRef([]);
+  const snowFlakesRef = useRef([]);
+  const snowAlphaRef = useRef(0);
   const bubbleTimerRef = useRef(0);
   const chatTimerRef = useRef(0);
 
-  // Detect fine-pointer desktop device and apply gilded kyh.io SVG CSS cursor
+  // Periodic "sometimes" Antarctic Theme cycle for the Penguin!
+  useEffect(() => {
+    if (!enabled) return;
+
+    if (companionMode === 'antarctic') {
+      const id = window.setTimeout(() => setAntarcticActive(true), 0);
+      return () => window.clearTimeout(id);
+    }
+
+    if (companionMode !== 'penguin') {
+      const id = window.setTimeout(() => setAntarcticActive(false), 0);
+      return () => window.clearTimeout(id);
+    }
+
+    // Automatically drift into Antarctic theme sometimes: first visit at ~11s, then every ~26s for ~13s
+    let activeTimer = 0;
+    let endTimer = 0;
+    let cancelled = false;
+
+    const scheduleNext = (delayMs) => {
+      activeTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        setAntarcticActive(true);
+        setBubble({ text: 'Antarctica! ❄️', key: performance.now() });
+        window.clearTimeout(bubbleTimerRef.current);
+        bubbleTimerRef.current = window.setTimeout(() => setBubble(null), 2000);
+
+        endTimer = window.setTimeout(() => {
+          if (cancelled) return;
+          setAntarcticActive(false);
+          scheduleNext(24000 + Math.random() * 12000);
+        }, 13000);
+      }, delayMs);
+    };
+
+    scheduleNext(11000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(activeTimer);
+      window.clearTimeout(endTimer);
+    };
+  }, [enabled, companionMode]);
+
+  // Apply gilded kyh.io SVG CSS cursor (zero latency)
   useEffect(() => {
     const isFine = window.matchMedia('(pointer: fine)').matches;
     if (!isFine) return;
 
-    // Apply kyh.io gilded candy-gold cursor CSS (zero lag!)
     const styleEl = document.createElement('style');
     styleEl.setAttribute('data-kyh-cursor', 'true');
     styleEl.textContent = `
@@ -147,7 +218,10 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       }
       if (e.key === 'Backspace') {
         setChatText((prev) => prev.slice(0, -1));
-      } else if (e.key.length === 1 && !/^\s$/.test(e.key) || (e.key === ' ' && chatPosRef.current?.dataset.hasText === '1')) {
+      } else if (
+        (e.key.length === 1 && !/^\s$/.test(e.key)) ||
+        (e.key === ' ' && chatPosRef.current?.dataset.hasText === '1')
+      ) {
         if (e.key === ' ') e.preventDefault();
         setChatText((prev) => (prev + e.key).slice(-42));
       } else {
@@ -165,9 +239,13 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
     };
   }, [enabled]);
 
-  // Main requestAnimationFrame Steering, Verlet Scarf, Ghost Wave & Confetti Burst Loop
+  // Main requestAnimationFrame Steering, Verlet Scarf, Antarctic Snowfall, Ice Trail & Confetti Loop
   useEffect(() => {
     if (!enabled) return;
+
+    if (snowFlakesRef.current.length === 0) {
+      snowFlakesRef.current = createSnowflakes(54);
+    }
 
     const showBubble = (text, duration = 1500) => {
       setBubble({ text, key: performance.now() });
@@ -175,27 +253,27 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       bubbleTimerRef.current = window.setTimeout(() => setBubble(null), duration);
     };
 
-    const spawnBurst = (x, y, count = 16) => {
+    const spawnBurst = (x, y, count = 16, icy = false) => {
+      const palette = icy ? ANTARCTIC_ICE_COLORS : CONFETTI_COLORS;
       for (let i = 0; i < count; i++) {
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-        const spd = 95 + Math.random() * 190;
+        const spd = (icy ? 65 : 95) + Math.random() * 175;
         particlesRef.current.push({
           x,
           y,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 60,
+          vy: Math.sin(ang) * spd - (icy ? 40 : 60),
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 12,
-          size: 3 + Math.random() * 4.5,
-          isSequin: i % 3 === 0,
-          color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+          vrot: (Math.random() - 0.5) * 10,
+          size: 3 + Math.random() * 4.2,
+          isSequin: icy || i % 3 === 0,
+          color: palette[i % palette.length],
           life: 0,
           maxLife: 0.55 + Math.random() * 0.35,
         });
       }
     };
 
-    // Physics state (100% mutable ref-local, zero React re-renders)
     const st = {
       hasPointer: false,
       mx: window.innerWidth * 0.5,
@@ -211,7 +289,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       vy: 0,
       facing: 1,
       gait: 0,
-      phase: 'walk', // walk | slide | jump | flap | doze
+      phase: 'walk',
       phaseTimer: 0,
       fastTimer: 0,
       farTimer: 0,
@@ -221,6 +299,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       blinkTimer: 2.5,
       isBlinking: false,
       slidePitch: 0,
+      iceTrailAccum: 0,
     };
 
     const tail1 = createVerletChain(6, 7.5, st.x, st.y);
@@ -256,24 +335,31 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       st.my = e.clientY;
       st.idleTimer = 0;
 
-      // Subtle kyh.io candy-gold sparkle confetti burst on click
-      spawnBurst(e.clientX, e.clientY, 14);
+      const isIce = antarcticRef.current;
+      spawnBurst(e.clientX, e.clientY, 14, isIce);
 
       if (companionModeRef.current === 'off' || !st.hasPointer) return;
 
-      // Check if user poked the companion directly
       const hitX = Math.abs(e.clientX - st.x) < 28;
       const hitY = e.clientY >= st.y - 54 && e.clientY <= st.y + 12;
       if (hitX && hitY) {
         st.phase = 'flap';
         st.phaseTimer = 0.95;
-        showBubble(POKE_QUIPS[Math.floor(Math.random() * POKE_QUIPS.length)], 1400);
-        spawnBurst(st.x, st.y - 24, 24);
+        // Poking the penguin can playfully summon an instant Antarctic moment!
+        if (companionModeRef.current === 'penguin' && !antarcticRef.current) {
+          setAntarcticActive(true);
+          showBubble('Antarctica! ❄️', 1600);
+          spawnBurst(st.x, st.y - 24, 24, true);
+        } else {
+          const quips = isIce ? ANTARCTIC_POKE_QUIPS : POKE_QUIPS;
+          showBubble(quips[Math.floor(Math.random() * quips.length)], 1400);
+          spawnBurst(st.x, st.y - 24, 24, isIce);
+        }
       } else if (st.phase !== 'slide') {
         st.phase = 'jump';
         st.phaseTimer = 0.65;
         if (Math.random() < 0.55) {
-          showBubble(JUMP_QUIPS[Math.floor(Math.random() * JUMP_QUIPS.length)], 950);
+          showBubble(isIce ? '❄️' : JUMP_QUIPS[Math.floor(Math.random() * JUMP_QUIPS.length)], 950);
         }
       }
     };
@@ -302,13 +388,67 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       const dt = Math.min(0.04, (now - lastTs) / 1000);
       lastTs = now;
 
-      // 1. Update & Draw kyh.io Cursor Confetti/Sequin Burst Canvas
+      const mode = companionModeRef.current;
+      const isPenguin = mode === 'penguin' || mode === 'antarctic';
+      const isAntarctic = isPenguin && antarcticRef.current;
+
+      // Smooth fade for Antarctic Snowfall
+      const targetSnow = isAntarctic ? 1 : 0;
+      snowAlphaRef.current += (targetSnow - snowAlphaRef.current) * Math.min(1, dt * 2.2);
+
+      // 1. Update & Draw Confetti/Ice Burst + Antarctic Falling Snowflakes
       const burstCanvas = burstCanvasRef.current;
       const particles = particlesRef.current;
       if (burstCanvas) {
         const ctx = burstCanvas.getContext('2d');
         if (ctx) {
-          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          ctx.clearRect(0, 0, vw, vh);
+
+          // Gentle Antarctic snowfall when Antarctic theme is active
+          if (snowAlphaRef.current > 0.015) {
+            const flakes = snowFlakesRef.current;
+            const sAlpha = snowAlphaRef.current;
+            for (let i = 0; i < flakes.length; i++) {
+              const f = flakes[i];
+              f.y += f.vy * dt;
+              f.x += (f.vx + Math.sin(now * 0.0016 + f.swayPhase) * 18) * dt;
+              if (f.y > vh + 10) {
+                f.y = -10;
+                f.x = Math.random() * vw;
+              }
+              if (f.x < -10) f.x = vw + 10;
+              if (f.x > vw + 10) f.x = -10;
+
+              ctx.save();
+              ctx.globalAlpha = f.alpha * sAlpha;
+              if (f.crystal) {
+                // Crisp 6-spoke Antarctic ice crystal
+                ctx.translate(f.x, f.y);
+                ctx.rotate(now * 0.0008 + f.swayPhase);
+                ctx.strokeStyle = '#C8FFFF';
+                ctx.lineWidth = 1;
+                const len = f.r * 1.45;
+                ctx.beginPath();
+                for (let a = 0; a < 3; a++) {
+                  const ang = (a * Math.PI) / 3;
+                  ctx.moveTo(-Math.cos(ang) * len, -Math.sin(ang) * len);
+                  ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+                }
+                ctx.stroke();
+              } else {
+                // Soft glowing snowflake orb
+                ctx.fillStyle = i % 2 === 0 ? '#E8FFFF' : '#94D8FF';
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+          }
+
+          // Click confetti & Antarctic belly-slide frost sparkles
           for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
             p.life += dt;
@@ -316,8 +456,8 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
               particles.splice(i, 1);
               continue;
             }
-            p.vy += 420 * dt;
-            p.vx *= 0.97;
+            p.vy += 360 * dt;
+            p.vx *= 0.96;
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             p.rot += p.vrot * dt;
@@ -330,7 +470,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             ctx.fillStyle = p.color;
             if (p.isSequin) {
               ctx.beginPath();
-              ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+              ctx.arc(0, 0, p.size * 0.52, 0, Math.PI * 2);
               ctx.fill();
             } else {
               ctx.fillRect(-p.size * 0.5, -p.size * 0.3, p.size, p.size * 0.6);
@@ -341,7 +481,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       }
 
       // 2. Companion Kinematics (exact kyh.io steering + belly slide + Verlet scarf)
-      const mode = companionModeRef.current;
       if (companionGroupRef.current) {
         if (!st.hasPointer || mode === 'off') {
           companionGroupRef.current.style.opacity = '0';
@@ -349,7 +488,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
         } else {
           companionGroupRef.current.style.opacity = '1';
 
-          // Instantaneous cursor velocity & trailing `back` vector
           const mdx = st.mx - st.prevMx;
           const mdy = st.my - st.prevMy;
           const mDist = Math.hypot(mdx, mdy);
@@ -367,14 +505,12 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             st.backY /= bl;
           }
 
-          // Target anchor behind & below cursor (kyh.io: behind 64px, below 42.5px)
           const targetX = st.mx + st.backX * 64;
           const targetY = st.my + 42.5 + st.backY * 14;
           const dx = targetX - st.x;
           const dy = targetY - st.y;
           const dist = Math.hypot(dx, dy);
 
-          // Petting detection (cursor gently hovering over creature)
           const nearCreature =
             Math.abs(st.mx - st.x) < 26 && st.my >= st.y - 54 && st.my <= st.y + 8 && st.mouseSpeed < 120;
 
@@ -384,22 +520,23 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
               st.phase = 'flap';
               st.phaseTimer = 1.05;
               st.petTimer = 0;
-              showBubble(PET_QUIPS[Math.floor(Math.random() * PET_QUIPS.length)], 1300);
+              showBubble(
+                isAntarctic ? '❄️ ♥ ❄️' : PET_QUIPS[Math.floor(Math.random() * PET_QUIPS.length)],
+                1300
+              );
             }
           } else {
             st.petTimer = Math.max(0, st.petTimer - dt * 2);
           }
 
-          // Idle doze timer
           if (mDist < 0.8) {
             st.idleTimer += dt;
             if (st.idleTimer > 22 && st.phase === 'walk' && dist < 35) {
               st.phase = 'doze';
-              showBubble('z z z', 2400);
+              showBubble(isAntarctic ? '❄️ z z z' : 'z z z', 2400);
             }
           }
 
-          // Fast-mouse belly-slide trigger (exact kyh.io thresholds!)
           if (st.mouseSpeed > 180 && dist > 42) st.fastTimer += dt;
           else st.fastTimer = Math.max(0, st.fastTimer - dt * 2);
 
@@ -410,10 +547,10 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             st.phase = 'slide';
             st.fastTimer = 0;
             st.farTimer = 0;
-            showBubble(SLIDE_QUIPS[Math.floor(Math.random() * SLIDE_QUIPS.length)], 1450);
+            const quips = isAntarctic ? ANTARCTIC_SLIDE_QUIPS : SLIDE_QUIPS;
+            showBubble(quips[Math.floor(Math.random() * quips.length)], 1450);
           }
 
-          // Timed phases (jump / flap)
           if (st.phase === 'jump' || st.phase === 'flap') {
             st.phaseTimer -= dt;
             if (st.phase === 'jump') {
@@ -428,10 +565,10 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             st.jumpLift = 0;
           }
 
-          // Steering acceleration & speed caps
           const isSlide = st.phase === 'slide';
-          const topSpeed = isSlide ? 440 : mode === 'ghost' ? 165 : 105;
-          const accel = isSlide ? 920 : 410;
+          // Extra slick ice-slide velocity boost during Antarctic mode!
+          const topSpeed = isSlide ? (isAntarctic ? 510 : 440) : mode === 'ghost' ? 165 : 105;
+          const accel = isSlide ? 960 : 410;
 
           if (!nearCreature && dist > 8 && st.phase !== 'doze') {
             const desiredSpd = Math.min(topSpeed, dist * (isSlide ? 4.8 : 2.3));
@@ -452,34 +589,51 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
           st.x += st.vx * dt;
           st.y += st.vy * dt;
 
-          // Exit belly slide cleanly when caught up
           const spd = Math.hypot(st.vx, st.vy);
+
+          // Leave twinkling icy frost sparkles behind the penguin during Antarctic mode!
+          if (isAntarctic && spd > 24) {
+            st.iceTrailAccum += dt * (isSlide ? 45 : 14);
+            if (st.iceTrailAccum >= 1) {
+              st.iceTrailAccum = 0;
+              particlesRef.current.push({
+                x: st.x - st.facing * 8 + (Math.random() - 0.5) * 10,
+                y: st.y - 2 + (Math.random() - 0.5) * 6,
+                vx: -st.vx * 0.14 + (Math.random() - 0.5) * 28,
+                vy: -25 - Math.random() * 40,
+                rot: Math.random() * Math.PI,
+                vrot: 4,
+                size: isSlide ? 4.2 : 3.0,
+                isSequin: true,
+                color: ANTARCTIC_ICE_COLORS[Math.floor(Math.random() * ANTARCTIC_ICE_COLORS.length)],
+                life: 0,
+                maxLife: 0.45 + Math.random() * 0.25,
+              });
+            }
+          }
+
           if (isSlide && st.mouseSpeed < 60 && dist < 85 && spd < 150) {
             st.phase = 'walk';
           }
 
-          // Facing direction
           if (Math.abs(st.vx) > 10) {
             st.facing = st.vx >= 0 ? 1 : -1;
           } else if (Math.abs(st.mx - st.x) > 12) {
             st.facing = st.mx >= st.x ? 1 : -1;
           }
 
-          // Gait & slide pitch interpolation
           if (spd > 6 && !isSlide) {
             st.gait += dt * Math.min(13, 4 + spd * 0.085);
           }
           const targetPitch = isSlide ? 56 : Math.sin(st.gait) * Math.min(8, spd * 0.08);
           st.slidePitch += (targetPitch - st.slidePitch) * Math.min(1, dt * 11);
 
-          // Occasional natural blink
           st.blinkTimer -= dt;
           if (st.blinkTimer <= 0) {
             st.isBlinking = !st.isBlinking;
             st.blinkTimer = st.isBlinking ? 0.13 : 2.2 + Math.random() * 3.4;
           }
 
-          // Apply transforms directly to SVG DOM nodes
           const bobY =
             mode === 'ghost'
               ? Math.sin(now * 0.0045) * 5.5 - st.jumpLift
@@ -498,8 +652,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             );
           }
 
-          // Penguin-specific limbs + Verlet scarf
-          if (mode === 'penguin') {
+          if (isPenguin) {
             const footAmp = isSlide ? 0 : Math.min(5.5, spd * 0.06);
             if (leftFootRef.current) {
               leftFootRef.current.setAttribute(
@@ -527,7 +680,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
               rightWingRef.current.setAttribute('transform', `rotate(${flapDeg.toFixed(1)}, 11, -22)`);
             }
 
-            // Verlet-integrated 2-tail Candy-Gold & Candy-Strawberry scarf in world coordinates!
             const neckX = st.x - st.facing * (isSlide ? 4 : 3);
             const neckY = st.y + bobY - (isSlide ? 20 : 27);
             stepVerletChain(tail1, neckX, neckY, 6.8, dt, isSlide ? 60 : 260, 0.035);
@@ -536,7 +688,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             if (scarfTail1Ref.current) scarfTail1Ref.current.setAttribute('d', chainToPath(tail1));
             if (scarfTail2Ref.current) scarfTail2Ref.current.setAttribute('d', chainToPath(tail2));
           } else if (mode === 'ghost' && ghostTailRef.current) {
-            // Flowing ghost hem wave
             const w = Math.sin(now * 0.008) * 3.5;
             const w2 = Math.cos(now * 0.009) * 3.5;
             ghostTailRef.current.setAttribute(
@@ -545,7 +696,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             );
           }
 
-          // Eyes tracking cursor smoothly
           if (pupilsRef.current) {
             const edx = st.mx - st.x;
             const edy = st.my - (st.y - 34);
@@ -558,10 +708,9 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             eyelidsRef.current.style.opacity = st.isBlinking || st.phase === 'doze' ? '1' : '0';
           }
 
-          // Position companion speech bubble directly overhead
           if (bubblePosRef.current) {
             bubblePosRef.current.style.opacity = '1';
-            bubblePosRef.current.style.transform = `translate3d(${st.x.toFixed(1)}px, ${(st.y + bobY - 58).toFixed(1)}px, 0)`;
+            bubblePosRef.current.style.transform = `translate3d(${st.x.toFixed(1)}px, ${(st.y + bobY - (isAntarctic ? 66 : 58)).toFixed(1)}px, 0)`;
           }
         }
       }
@@ -581,9 +730,20 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
 
   if (!enabled) return null;
 
+  const isPenguin = companionMode === 'penguin' || companionMode === 'antarctic';
+  const showAntarctic = isPenguin && antarcticActive;
+
   return (
     <>
-      {/* kyh.io Cursor-Origin Candy Confetti / Sequin Burst Canvas */}
+      {/* Subtle Antarctic Aurora Australis Shimmer Overlay (appears sometimes for penguin!) */}
+      <div
+        aria-hidden="true"
+        className={`antarctic-aurora pointer-events-none fixed inset-x-0 top-0 h-[36vh] z-[9] transition-opacity duration-[1600ms] ${
+          showAntarctic ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* kyh.io Cursor Confetti + Antarctic Snowfall & Frost Trail Canvas */}
       <canvas
         ref={burstCanvasRef}
         className="pointer-events-none fixed inset-0 z-[58]"
@@ -597,8 +757,8 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       >
         <defs>
           <linearGradient id="kyhPenguinBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1D1830" />
-            <stop offset="100%" stopColor="#0C0918" />
+            <stop offset="0%" stopColor={showAntarctic ? '#182C48' : '#1D1830'} />
+            <stop offset="100%" stopColor={showAntarctic ? '#0B172B' : '#0C0918'} />
           </linearGradient>
           <linearGradient id="kyhGhostFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#FFF9F2" stopOpacity="0.96" />
@@ -606,24 +766,30 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             <stop offset="100%" stopColor="#9B87FF" stopOpacity="0.62" />
           </linearGradient>
           <filter id="kyhSoftGlow" x="-40%" y="-40%" width="180%" height="180%">
-            <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#FFD24C" floodOpacity="0.28" />
+            <feDropShadow
+              dx="0"
+              dy="3"
+              stdDeviation="4.5"
+              floodColor={showAntarctic ? '#58FFF5' : '#FFD24C'}
+              floodOpacity={showAntarctic ? '0.45' : '0.28'}
+            />
           </filter>
         </defs>
 
-        {/* Verlet-physics 2-tail Candy-Gold & Candy-Strawberry Scarf (world coordinates) */}
-        {companionMode === 'penguin' && (
+        {/* Verlet-physics 2-tail Scarf (shifts to glacial Aqua & Candy Sky Blue during Antarctic theme!) */}
+        {isPenguin && (
           <g>
             <path
               ref={scarfTail2Ref}
               fill="none"
-              stroke="#FF5C8D"
+              stroke={showAntarctic ? '#57B8FF' : '#FF5C8D'}
               strokeWidth="4.5"
               strokeLinecap="round"
             />
             <path
               ref={scarfTail1Ref}
               fill="none"
-              stroke="#FFD24C"
+              stroke={showAntarctic ? '#58FFF5' : '#FFD24C'}
               strokeWidth="5.2"
               strokeLinecap="round"
             />
@@ -632,10 +798,23 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
 
         {/* Companion Root Transform */}
         <g ref={companionGroupRef} style={{ opacity: 0 }} filter="url(#kyhSoftGlow)">
-          {companionMode === 'penguin' && (
+          {isPenguin && (
             <g ref={bodyGroupRef}>
-              {/* Ground Shadow */}
-              <ellipse cx="0" cy="2" rx="14" ry="4" fill="rgba(0,0,0,0.45)" />
+              {/* Ground Shadow / Frosty Ice-Floe Disc during Antarctic Theme */}
+              {showAntarctic ? (
+                <ellipse
+                  cx="0"
+                  cy="2.5"
+                  rx="19"
+                  ry="5.2"
+                  fill="rgba(124, 255, 249, 0.36)"
+                  stroke="#E8FFFF"
+                  strokeOpacity="0.65"
+                  strokeWidth="1"
+                />
+              ) : (
+                <ellipse cx="0" cy="2" rx="14" ry="4" fill="rgba(0,0,0,0.45)" />
+              )}
 
               {/* Left & Right Candy-Tangerine Webbed Feet */}
               <g ref={leftFootRef}>
@@ -647,26 +826,89 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
 
               {/* Left Flipper */}
               <g ref={leftWingRef}>
-                <ellipse cx="-13" cy="-19" rx="4.2" ry="11" transform="rotate(14, -13, -19)" fill="#181228" stroke="#FFD24C" strokeOpacity="0.3" strokeWidth="0.8" />
+                <ellipse
+                  cx="-13"
+                  cy="-19"
+                  rx="4.2"
+                  ry="11"
+                  transform="rotate(14, -13, -19)"
+                  fill={showAntarctic ? '#142640' : '#181228'}
+                  stroke={showAntarctic ? '#58FFF5' : '#FFD24C'}
+                  strokeOpacity="0.38"
+                  strokeWidth="0.8"
+                />
               </g>
 
               {/* Torso & Head Silhouette */}
-              <ellipse cx="0" cy="-20" rx="14.5" ry="19" fill="url(#kyhPenguinBody)" stroke="rgba(255,210,76,0.35)" strokeWidth="1" />
-              {/* Warm Pearl Belly */}
-              <ellipse cx="1.8" cy="-17" rx="9.5" ry="13.5" fill="#FFF8EE" />
+              <ellipse
+                cx="0"
+                cy="-20"
+                rx="14.5"
+                ry="19"
+                fill="url(#kyhPenguinBody)"
+                stroke={showAntarctic ? 'rgba(88,255,245,0.48)' : 'rgba(255,210,76,0.35)'}
+                strokeWidth="1"
+              />
+              {/* Pearl Belly */}
+              <ellipse cx="1.8" cy="-17" rx="9.5" ry="13.5" fill="#F8FFFF" />
               {/* Head */}
-              <circle cx="0" cy="-35" r="11.5" fill="url(#kyhPenguinBody)" stroke="rgba(255,210,76,0.3)" strokeWidth="0.9" />
+              <circle
+                cx="0"
+                cy="-35"
+                r="11.5"
+                fill="url(#kyhPenguinBody)"
+                stroke={showAntarctic ? 'rgba(88,255,245,0.45)' : 'rgba(255,210,76,0.3)'}
+                strokeWidth="0.9"
+              />
               {/* Cheek Patch */}
-              <ellipse cx="3.5" cy="-33.5" rx="7.2" ry="6.2" fill="#FFF8EE" opacity="0.96" />
+              <ellipse cx="3.5" cy="-33.5" rx="7.2" ry="6.2" fill="#F8FFFF" opacity="0.96" />
+
+              {/* Cozy Antarctic Knitted Polar Beanie (appears smoothly in Antarctic Theme!) */}
+              {showAntarctic && (
+                <g>
+                  <path
+                    d="M -10.5 -41 C -9 -52, 9 -52, 10.5 -41 Z"
+                    fill="#57B8FF"
+                    stroke="#E8FFFF"
+                    strokeWidth="0.9"
+                  />
+                  <rect x="-11.5" y="-42.5" width="23" height="4.2" rx="2.1" fill="#E8FFFF" />
+                  <circle cx="0" cy="-51.5" r="3.4" fill="#FFFFFF" stroke="#58FFF5" strokeWidth="0.8" />
+                </g>
+              )}
 
               {/* Right Flipper */}
               <g ref={rightWingRef}>
-                <ellipse cx="11.5" cy="-19" rx="4" ry="10.5" transform="rotate(-14, 11.5, -19)" fill="#181228" stroke="#FFD24C" strokeOpacity="0.35" strokeWidth="0.8" />
+                <ellipse
+                  cx="11.5"
+                  cy="-19"
+                  rx="4"
+                  ry="10.5"
+                  transform="rotate(-14, 11.5, -19)"
+                  fill={showAntarctic ? '#142640' : '#181228'}
+                  stroke={showAntarctic ? '#58FFF5' : '#FFD24C'}
+                  strokeOpacity="0.4"
+                  strokeWidth="0.8"
+                />
               </g>
 
-              {/* Candy-Gold Scarf Collar */}
-              <rect x="-11" y="-28.5" width="22" height="5.4" rx="2.7" fill="#FFD24C" />
-              <rect x="-4" y="-28.5" width="5" height="5.4" rx="1" fill="#FF5C8D" />
+              {/* Scarf Collar */}
+              <rect
+                x="-11"
+                y="-28.5"
+                width="22"
+                height="5.4"
+                rx="2.7"
+                fill={showAntarctic ? '#58FFF5' : '#FFD24C'}
+              />
+              <rect
+                x="-4"
+                y="-28.5"
+                width="5"
+                height="5.4"
+                rx="1"
+                fill={showAntarctic ? '#57B8FF' : '#FF5C8D'}
+              />
 
               {/* Eyes + Tracking Pupils + Blink Lids */}
               <circle cx="1.5" cy="-35.5" r="2.6" fill="#FFFFFF" />
@@ -682,7 +924,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
                 <line x1="5.2" y1="-35.5" x2="9.6" y2="-35.5" stroke="#151026" strokeWidth="1.8" strokeLinecap="round" />
               </g>
 
-              {/* Candy-Gold Rosy Cheek & Beak */}
+              {/* Rosy Cheek & Beak */}
               <ellipse cx="-1.5" cy="-32.5" rx="2.1" ry="1.2" fill="#FF5C8D" opacity="0.65" />
               <path d="M 8.5 -34.2 L 15.2 -32.2 L 8.5 -30.2 Z" fill="#FFD24C" stroke="#FF8C42" strokeWidth="0.7" />
             </g>
@@ -698,7 +940,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
                 strokeOpacity="0.55"
                 strokeWidth="1.2"
               />
-              {/* Ghost Eyes */}
               <circle cx="-4" cy="-31" r="2.7" fill="#120C22" />
               <circle cx="5.5" cy="-31" r="2.7" fill="#120C22" />
               <g ref={pupilsRef}>
@@ -709,7 +950,6 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
                 <line x1="-6.8" y1="-31" x2="-1.2" y2="-31" stroke="#120C22" strokeWidth="2" strokeLinecap="round" />
                 <line x1="2.7" y1="-31" x2="8.3" y2="-31" stroke="#120C22" strokeWidth="2" strokeLinecap="round" />
               </g>
-              {/* Rosy Candy Blush */}
               <ellipse cx="-8.5" cy="-27" rx="2.4" ry="1.3" fill="#FF5C8D" opacity="0.6" />
               <ellipse cx="9.8" cy="-27" rx="2.4" ry="1.3" fill="#FF5C8D" opacity="0.6" />
             </g>
@@ -717,7 +957,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
         </g>
       </svg>
 
-      {/* Companion Speech Bubble (kyh.io exact rounded pill with spring pop) */}
+      {/* Companion Speech Bubble */}
       <div
         ref={bubblePosRef}
         className="pointer-events-none fixed top-0 left-0 z-[56]"
@@ -727,7 +967,11 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
         {bubble && companionMode !== 'off' && (
           <div
             key={bubble.key}
-            className="kyh-speech-bubble whitespace-nowrap rounded-full border-[1.5px] border-candy-gold/75 bg-[#120C20]/92 px-2.5 py-1 text-[11px] font-mono font-semibold text-candy-goldLight shadow-[0_6px_20px_rgba(0,0,0,0.55)]"
+            className={`kyh-speech-bubble whitespace-nowrap rounded-full border-[1.5px] px-2.5 py-1 text-[11px] font-mono font-semibold shadow-[0_6px_20px_rgba(0,0,0,0.55)] ${
+              showAntarctic
+                ? 'border-candy-mint/85 bg-[#081A28]/92 text-[#C8FFFF]'
+                : 'border-candy-gold/75 bg-[#120C20]/92 text-candy-goldLight'
+            }`}
           >
             {bubble.text}
           </div>
@@ -744,7 +988,11 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
         {chatText && (
           <div
             className="block w-max max-w-60 rounded-xl rounded-tl-sm px-2.5 py-1 text-xs leading-snug font-semibold break-words text-[#090612] shadow-[0_8px_24px_rgba(255,210,76,0.38)]"
-            style={{ background: 'linear-gradient(180deg, #FFF3AE 0%, #FFD24C 60%, #FF9B42 100%)' }}
+            style={{
+              background: showAntarctic
+                ? 'linear-gradient(180deg, #E8FFFF 0%, #58FFF5 55%, #57B8FF 100%)'
+                : 'linear-gradient(180deg, #FFF3AE 0%, #FFD24C 60%, #FF9B42 100%)',
+            }}
           >
             <span>{chatText}</span>
             <span className="kyh-caret ml-0.5 inline-block h-3 w-[1.5px] align-middle bg-[#090612]" />

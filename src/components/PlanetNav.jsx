@@ -5,9 +5,9 @@ export const PLANET_SECTORS = [
     id: 'home',
     number: '01',
     label: 'Home',
-    shortLabel: 'SOL SYSTEM',
+    shortLabel: 'HOME',
     planet: 'Solar System',
-    kicker: 'DEPARTURE · G2V STAR ORIGIN',
+    kicker: 'HOME',
     au: 0.0,
     align: 'left',
     spacerVh: 240,
@@ -147,7 +147,7 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation }) => 
 
                 {/* Monospace Station Label Below Node (desktop: all shown; mobile: active only) */}
                 <span
-                  className={`absolute top-[22px] whitespace-nowrap font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-300 ${
+                  className={`absolute top-[28px] whitespace-nowrap font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-300 ${
                     isActive
                       ? 'text-candy-goldLight font-semibold opacity-100'
                       : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'

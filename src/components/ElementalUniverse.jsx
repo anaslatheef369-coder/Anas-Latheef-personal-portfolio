@@ -1326,11 +1326,11 @@ export const ElementalUniverse = ({
     state.camera.position.copy(_tmpCam);
     state.camera.lookAt(_tmpLook);
 
-    // Project active planet's 3D callout pin into screen-space DOM without React re-renders
+    // Project active planet's 3D callout pin into screen-space DOM without React re-renders (hidden on Hero for clean unobstructed view)
     if (pinElementRef?.current) {
       const nearestIdx = Math.round(scaled);
       const distFromStation = Math.abs(scaled - nearestIdx);
-      const pinOpacity = Math.max(0, 1 - distFromStation * 3.2);
+      const pinOpacity = nearestIdx === 0 ? 0 : Math.max(0, 1 - distFromStation * 3.2);
       const st = UNIVERSE_STATIONS[nearestIdx];
 
       if (pinOpacity > 0.02 && st) {

@@ -1,478 +1,377 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useCallback } from 'react';
 
-// Glossy Aqua + Candy Blue + Candy Orange bubble color specs
-const BUBBLE_PALETTE = [
-  // Luminous Aqua (weighted strongly for signature aqua bubble look)
-  { fill: 'rgba(56, 242, 232, 0.28)', rim: '#58FFF5', glow: 'rgba(56, 242, 232, 0.65)', reflex: '#57B8FF' },
-  { fill: 'rgba(34, 224, 218, 0.30)', rim: '#7CFFF9', glow: 'rgba(88, 255, 245, 0.60)', reflex: '#FF9B42' },
-  // Candy Blue
-  { fill: 'rgba(87, 184, 255, 0.30)', rim: '#7FD0FF', glow: 'rgba(87, 184, 255, 0.68)', reflex: '#38F2E8' },
-  { fill: 'rgba(52, 148, 255, 0.32)', rim: '#57B8FF', glow: 'rgba(64, 165, 255, 0.65)', reflex: '#FFA85C' },
-  // Candy Orange
-  { fill: 'rgba(255, 140, 66, 0.32)', rim: '#FF9E54', glow: 'rgba(255, 140, 66, 0.68)', reflex: '#58FFF5' },
-  { fill: 'rgba(255, 166, 77, 0.30)', rim: '#FFB668', glow: 'rgba(255, 158, 84, 0.62)', reflex: '#57B8FF' },
-];
+// ============================================================================
+// TEMRYSH.COM-INSPIRED SMOOTH 3D GLOWING GLASS BUBBLE CLUSTER + CRISP NAME
+// - 175 smooth 3D frosted/glass spheres sorted back-to-front by Z
+// - Luminous glowing core (pure white -> aqua -> candy blue -> candy orange rim)
+// - Dynamic cursor point-light lighting both the 3D glass spheres AND the razor-sharp text!
+// - Zero rough dotted letters: "Anas Latheef" renders in crisp, high-contrast vector typography
+// ============================================================================
 
-// Pre-render ultra-crisp glossy 3D bubble sprites once for silky 60fps rendering
-function createBubbleSprites() {
-  const size = 48;
-  const half = size / 2;
-  const radius = half - 5;
+function buildSphereCluster(count = 175) {
+  const spheres = [];
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-  return BUBBLE_PALETTE.map((spec) => {
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext('2d');
-    if (!ctx) return c;
+  for (let i = 0; i < count; i++) {
+    // Fibonacci volumetric shell distribution (dense glowing core + soft outer halo shells)
+    const layer = Math.pow((i + 0.5) / count, 0.42); // 0 = inner core, 1 = outer surface
+    const y = 1 - (i / (count - 1)) * 2;
+    const rAtY = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = goldenAngle * i;
 
-    // 1. Soft outer luminescent halo
-    const aura = ctx.createRadialGradient(half, half, radius * 0.45, half, half, half);
-    aura.addColorStop(0, spec.fill);
-    aura.addColorStop(0.72, spec.glow);
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(half, half, half, 0, Math.PI * 2);
-    ctx.fill();
+    const shellR = 0.22 + layer * 0.92;
+    const tx = Math.cos(theta) * rAtY * shellR;
+    const ty = y * shellR;
+    const tz = Math.sin(theta) * rAtY * shellR;
 
-    // 2. Translucent glassy sphere interior (clear center -> colorful refracted rim)
-    const body = ctx.createRadialGradient(
-      half - radius * 0.25,
-      half - radius * 0.25,
-      radius * 0.08,
-      half,
-      half,
-      radius
-    );
-    body.addColorStop(0, 'rgba(240, 255, 255, 0.22)');
-    body.addColorStop(0.55, spec.fill);
-    body.addColorStop(0.86, spec.glow);
-    body.addColorStop(1, spec.rim);
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.arc(half, half, radius, 0, Math.PI * 2);
-    ctx.fill();
+    // Start loosely dispersed ("Starting in the noise") then pack smoothly into the glowing core ("Finding the core")
+    const scatter = 1.9 + Math.random() * 1.65;
+    const sx = tx * scatter + (Math.random() - 0.5) * 1.1;
+    const sy = ty * scatter + (Math.random() - 0.5) * 0.9;
+    const sz = tz * scatter + (Math.random() - 0.5) * 1.1;
 
-    // 3. Iridescent counter-refraction crescent on lower-right edge (candy blue/orange/aqua sheen)
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(half, half, radius - 1.5, 0.15, Math.PI * 0.72);
-    ctx.strokeStyle = spec.reflex;
-    ctx.globalAlpha = 0.78;
-    ctx.lineWidth = 2.1;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
+    // Assign subtle candy tint variation per sphere: Aqua, Candy Blue, and Candy Orange accents
+    const tintRoll = Math.random();
+    const tint = tintRoll < 0.46 ? 'aqua' : tintRoll < 0.78 ? 'blue' : 'orange';
 
-    // 4. Crisp outer glassy bubble membrane
-    ctx.beginPath();
-    ctx.arc(half, half, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = spec.rim;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
-    // 5. Sharp glossy specular catchlight (upper-left wet shine)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-    ctx.beginPath();
-    ctx.ellipse(
-      half - radius * 0.34,
-      half - radius * 0.34,
-      radius * 0.28,
-      radius * 0.17,
-      -Math.PI / 4,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-
-    // Secondary micro-sparkle dot
-    ctx.fillStyle = 'rgba(225, 255, 255, 0.78)';
-    ctx.beginPath();
-    ctx.arc(half - radius * 0.12, half - radius * 0.56, radius * 0.09, 0, Math.PI * 2);
-    ctx.fill();
-
-    return c;
-  });
+    spheres.push({
+      x: sx,
+      y: sy,
+      z: sz,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      tx,
+      ty,
+      tz,
+      layer,
+      tint,
+      // Smooth varied glassy sphere sizes like temrysh.com (big lush spheres, never tiny rough dots!)
+      radius: 0.115 + (1 - layer * 0.35) * 0.085 + Math.random() * 0.045,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.55 + Math.random() * 0.75,
+    });
+  }
+  return spheres;
 }
 
 export const AtomicNameReveal = ({ active = true }) => {
-  const containerRef = useRef(null);
+  const wrapperRef = useRef(null);
   const canvasRef = useRef(null);
-  const spritesRef = useRef([]);
-  const bubblesRef = useRef([]);
-  const ambientBubblesRef = useRef([]);
-  const phaseRef = useRef({ startTime: 0, settled: false });
-  const pointerRef = useRef({ x: -9999, y: -9999, inside: false });
+  const nameRef = useRef(null);
+  const spheresRef = useRef([]);
+  const pointerRef = useRef({ x: 0.52, y: 0.48, active: false, localX: 0, localY: 0 });
   const rafRef = useRef(0);
-  const [formed, setFormed] = useState(false);
+  const startRef = useRef(0);
 
-  const sampleBubbles = useCallback((width, height) => {
-    const off = document.createElement('canvas');
-    off.width = Math.max(1, Math.floor(width));
-    off.height = Math.max(1, Math.floor(height));
-    const octx = off.getContext('2d', { willReadFrequently: true });
-    if (!octx) return { particles: [], ambient: [] };
-
-    octx.clearRect(0, 0, off.width, off.height);
-
-    // Responsive bold geometric display font for crisp bubbly letter silhouettes
-    const fontSize = Math.max(36, Math.min(82, Math.floor(width * 0.148)));
-    octx.font = `900 ${fontSize}px "Outfit", "Manrope", sans-serif`;
-    octx.fillStyle = '#FFFFFF';
-    octx.textAlign = 'left';
-    octx.textBaseline = 'middle';
-
-    const line1Y = height * 0.34;
-    const line2Y = height * 0.72;
-    octx.fillText('ANAS', 6, line1Y);
-    octx.fillText('LATHEEF', 6, line2Y);
-
-    const img = octx.getImageData(0, 0, off.width, off.height).data;
-    // Slightly roomier step so every individual glossy aqua bubble reads unmistakably as a sphere!
-    const step = width < 380 ? 4 : 5;
-    const particles = [];
-
-    for (let y = 0; y < off.height; y += step) {
-      for (let x = 0; x < off.width; x += step) {
-        const alpha = img[(y * off.width + x) * 4 + 3];
-        if (alpha > 118) {
-          // Weighted mix: ~45% luminous aqua, ~30% candy blue, ~25% candy orange
-          const roll = Math.random();
-          let spriteIdx = 0;
-          if (roll < 0.25) spriteIdx = 0;       // Aqua 1
-          else if (roll < 0.45) spriteIdx = 1;  // Aqua 2
-          else if (roll < 0.62) spriteIdx = 2;  // Candy Blue 1
-          else if (roll < 0.76) spriteIdx = 3;  // Candy Blue 2
-          else if (roll < 0.90) spriteIdx = 4;  // Candy Orange 1
-          else spriteIdx = 5;                   // Candy Orange 2
-
-          // Start dispersed in buoyant rising streams below & around the canvas
-          const startX = x + (Math.random() - 0.5) * Math.max(180, width * 0.55);
-          const startY = height + 25 + Math.random() * 145;
-
-          particles.push({
-            x: startX,
-            y: startY,
-            vx: (Math.random() - 0.5) * 3.5,
-            vy: -(2.5 + Math.random() * 4.5),
-            tx: x + (Math.random() - 0.5) * 1.1,
-            ty: y + (Math.random() - 0.5) * 1.1,
-            spriteIdx,
-            radius: width < 420 ? 2.8 + Math.random() * 1.9 : 3.2 + Math.random() * 2.3,
-            delay: Math.random() * 0.48,
-            wobblePhase: Math.random() * Math.PI * 2,
-            wobbleFreq: 1.8 + Math.random() * 2.2,
-            riseSpeed: 75 + Math.random() * 95,
-          });
-        }
-      }
+  const triggerReform = useCallback(() => {
+    for (const s of spheresRef.current) {
+      const ang = Math.random() * Math.PI * 2;
+      const push = 1.6 + Math.random() * 1.5;
+      s.x = s.tx * push + Math.cos(ang) * 0.45;
+      s.y = s.ty * push + Math.sin(ang) * 0.45;
+      s.z = s.tz * push + (Math.random() - 0.5) * 0.7;
+      s.vx = 0;
+      s.vy = 0;
+      s.vz = 0;
     }
-
-    // Effervescent ambient micro-bubbles drifting gently upward through the name
-    const ambient = [];
-    for (let i = 0; i < 24; i++) {
-      ambient.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: 2.2 + Math.random() * 5.2,
-        vy: 14 + Math.random() * 26,
-        phase: Math.random() * Math.PI * 2,
-        spriteIdx: i % BUBBLE_PALETTE.length,
-        alpha: 0.28 + Math.random() * 0.4,
-      });
-    }
-
-    return { particles, ambient };
+    startRef.current = performance.now();
   }, []);
 
-  const triggerSplash = useCallback(() => {
+  // Track global pointer gently so both the 3D glass bubbles AND [data-lit] typography catch cursor light
+  useEffect(() => {
+    if (!active) return;
+
+    const onPointerMove = (e) => {
+      const wrap = wrapperRef.current;
+      const nameEl = nameRef.current;
+      if (wrap) {
+        const r = wrap.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / Math.max(1, r.width);
+        const ny = (e.clientY - r.top) / Math.max(1, r.height);
+        pointerRef.current.x = Math.max(-0.4, Math.min(1.4, nx));
+        pointerRef.current.y = Math.max(-0.4, Math.min(1.4, ny));
+        pointerRef.current.active = true;
+      }
+      if (nameEl) {
+        const nr = nameEl.getBoundingClientRect();
+        const lx = e.clientX - nr.left;
+        const ly = e.clientY - nr.top;
+        nameEl.style.setProperty('--mx', `${lx.toFixed(1)}px`);
+        nameEl.style.setProperty('--my', `${ly.toFixed(1)}px`);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, [active]);
+
+  // Smooth 3D Depth-Sorted Glass Sphere Cluster Render Loop (temrysh.com look in Aqua + Candy Blue + Candy Orange)
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
 
-    for (const b of bubblesRef.current) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 6 + Math.random() * 11;
-      b.vx = Math.cos(ang) * spd;
-      b.vy = Math.sin(ang) * spd - 4;
-      b.x = b.tx + Math.cos(ang) * (30 + Math.random() * 95);
-      b.y = Math.min(rect.height + 90, b.ty + 40 + Math.random() * 110);
-      b.delay = Math.random() * 0.36;
-    }
-    phaseRef.current.startTime = performance.now();
-    phaseRef.current.settled = false;
-    setFormed(false);
-  }, []);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
-
-    if (spritesRef.current.length === 0) {
-      spritesRef.current = createBubbleSprites();
+    if (spheresRef.current.length === 0) {
+      spheresRef.current = buildSphereCluster(175);
+      startRef.current = performance.now();
     }
 
-    let cancelled = false;
-
-    const setup = async () => {
-      try {
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
-        }
-      } catch {
-        // Proceed with loaded fonts
-      }
-      if (cancelled) return;
-
-      const rect = container.getBoundingClientRect();
-      const width = Math.max(260, Math.floor(rect.width));
-      const height = Math.max(115, Math.floor(rect.height));
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
+      const w = Math.max(240, Math.floor(rect.width));
+      const h = Math.max(220, Math.floor(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const { particles, ambient } = sampleBubbles(width, height);
-      bubblesRef.current = particles;
-      ambientBubblesRef.current = ambient;
-      phaseRef.current.startTime = performance.now();
-      phaseRef.current.settled = false;
-      setFormed(false);
     };
 
-    setup();
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
 
-    let resizeTimer = 0;
-    const onResize = () => {
-      window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(setup, 180);
-    };
-    window.addEventListener('resize', onResize, { passive: true });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(resizeTimer);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [sampleBubbles]);
-
-  useEffect(() => {
     if (!active) {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      return;
+      return () => window.removeEventListener('resize', resize);
     }
 
-    const canvas = canvasRef.current;
-    if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return () => window.removeEventListener('resize', resize);
 
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    // Reusable projection array (zero GC pressure)
+    const projected = spheresRef.current.map(() => ({
+      sx: 0,
+      sy: 0,
+      sr: 0,
+      depth: 0,
+      coreDist: 0,
+      lightHit: 0,
+      tint: 'aqua',
+      layer: 0,
+    }));
+
     let lastTs = performance.now();
 
-    const render = (now) => {
+    const draw = (now) => {
       const dt = Math.min(0.04, (now - lastTs) / 1000);
       lastTs = now;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const width = canvas.width / dpr;
-      const height = canvas.height / dpr;
-      const elapsed = (now - phaseRef.current.startTime) / 1000;
-      const sprites = spritesRef.current;
-      const bubbles = bubblesRef.current;
-      const ambient = ambientBubblesRef.current;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      const cx = w * 0.56;
+      const cy = h * 0.50;
+      const scale = Math.min(w, h) * 0.34;
 
-      ctx.clearRect(0, 0, width, height);
+      ctx.clearRect(0, 0, w, h);
 
-      // 1. Subtle expanding aqua/blue/orange water ripple rings during coalescence
-      const rippleAlpha = prefersReduced
-        ? 0
-        : elapsed < 2.4
-          ? Math.sin(Math.min(1, elapsed / 2.4) * Math.PI) * 0.28
-          : 0.08;
+      const t = now * 0.001;
+      const rotY = prefersReduced ? 0.3 : t * 0.22;
+      const rotX = prefersReduced ? 0.15 : Math.sin(t * 0.32) * 0.18;
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
 
-      if (rippleAlpha > 0.01) {
-        const rippleSpecs = [
-          { cx: width * 0.22, cy: height * 0.42, col: `rgba(56, 242, 232, ${rippleAlpha})`, phase: 0 },
-          { cx: width * 0.52, cy: height * 0.56, col: `rgba(87, 184, 255, ${rippleAlpha * 0.9})`, phase: 1.6 },
-          { cx: width * 0.76, cy: height * 0.48, col: `rgba(255, 140, 66, ${rippleAlpha * 0.8})`, phase: 3.1 },
-        ];
-        for (const rp of rippleSpecs) {
-          const cycle = ((now * 0.00045 + rp.phase) % 1);
-          const rr = 14 + cycle * 95;
+      // Dynamic cursor light position in cluster space (defaults softly inside core when pointer hasn't moved)
+      const ptr = pointerRef.current;
+      const lightX = ptr.active ? (ptr.x - 0.56) * 2.1 : Math.sin(t * 0.7) * 0.25;
+      const lightY = ptr.active ? (ptr.y - 0.50) * 1.9 : Math.cos(t * 0.6) * 0.2;
+      const lightZ = 0.72;
+
+      // 1. Soft Subsurface Incandescent Core Glow behind the cluster (Candy Orange + Aqua Halo)
+      const coreGlowR = scale * 1.55;
+      const bgGlow = ctx.createRadialGradient(
+        cx + lightX * scale * 0.28,
+        cy + lightY * scale * 0.28,
+        scale * 0.08,
+        cx,
+        cy,
+        coreGlowR
+      );
+      bgGlow.addColorStop(0, 'rgba(255, 244, 224, 0.34)');
+      bgGlow.addColorStop(0.28, 'rgba(88, 255, 245, 0.22)');
+      bgGlow.addColorStop(0.58, 'rgba(87, 184, 255, 0.14)');
+      bgGlow.addColorStop(0.82, 'rgba(255, 140, 66, 0.07)');
+      bgGlow.addColorStop(1, 'rgba(7, 5, 14, 0)');
+      ctx.fillStyle = bgGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreGlowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Subtle temrysh.com floor water-ripple reflection beneath the floating bubble cluster
+      const floorY = cy + scale * 1.24;
+      for (let rIdx = 0; rIdx < 3; rIdx++) {
+        const cyc = ((t * 0.26 + rIdx * 0.33) % 1);
+        const rx = scale * (0.28 + cyc * 0.92);
+        const ry = rx * 0.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, floorY, rx, ry, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(120, 232, 255, ${((1 - cyc) * 0.2).toFixed(3)})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // 3. Step smooth spring physics + project 3D coordinates
+      const spheres = spheresRef.current;
+      const fov = 3.9;
+
+      for (let i = 0; i < spheres.length; i++) {
+        const s = spheres[i];
+        if (prefersReduced) {
+          s.x = s.tx;
+          s.y = s.ty;
+          s.z = s.tz;
+        } else {
+          // Organic gentle breathing displacement on target core position
+          const breath = 1 + Math.sin(t * s.speed + s.phase) * 0.055;
+          const gx = s.tx * breath;
+          const gy = s.ty * breath;
+          const gz = s.tz * breath;
+
+          s.vx += (gx - s.x) * 3.8 * dt;
+          s.vy += (gy - s.y) * 3.8 * dt;
+          s.vz += (gz - s.z) * 3.8 * dt;
+          const damp = Math.exp(-3.6 * dt);
+          s.vx *= damp;
+          s.vy *= damp;
+          s.vz *= damp;
+          s.x += s.vx * dt * 2.1;
+          s.y += s.vy * dt * 2.1;
+          s.z += s.vz * dt * 2.1;
+        }
+
+        // Rotate sphere in 3D space
+        const x1 = s.x * cosY - s.z * sinY;
+        const z1 = s.x * sinY + s.z * cosY;
+        const y2 = s.y * cosX - z1 * sinX;
+        const z2 = s.y * sinX + z1 * cosX;
+
+        const persp = fov / (fov - z2);
+        const sx = cx + x1 * scale * persp;
+        const sy = cy + y2 * scale * persp;
+        const sr = Math.max(2.5, s.radius * scale * persp);
+
+        const coreDist = Math.hypot(x1, y2, z2);
+        const lDist = Math.hypot(x1 - lightX, y2 - lightY, z2 - lightZ);
+        const lightHit = Math.max(0, 1 - lDist / 1.85);
+
+        const p = projected[i];
+        p.sx = sx;
+        p.sy = sy;
+        p.sr = sr;
+        p.depth = z2;
+        p.coreDist = coreDist;
+        p.lightHit = lightHit;
+        p.tint = s.tint;
+        p.layer = s.layer;
+      }
+
+      // Painter's algorithm: sort back-to-front so overlapping spheres look smoothly volumetric!
+      projected.sort((a, b) => a.depth - b.depth);
+
+      // 4. Render each smooth frosted/glass 3D sphere (temrysh.com subsurface + thin-film iridescence)
+      for (let i = 0; i < projected.length; i++) {
+        const p = projected[i];
+        const r = p.sr;
+        // Core proximity drives incandescent warmth (temrysh "02 Core" glow!) + cursor light drives rim highlight
+        const coreHeat = Math.max(0, 1 - p.coreDist * 0.92);
+        const illum = Math.min(1, coreHeat * 0.95 + p.lightHit * 0.72);
+
+        // Specular highlight offset toward the glowing core / cursor light
+        const hx = p.sx - r * 0.28 + (lightX * 0.16) * r;
+        const hy = p.sy - r * 0.30 + (lightY * 0.16) * r;
+
+        const grad = ctx.createRadialGradient(hx, hy, r * 0.06, p.sx, p.sy, r);
+
+        if (illum > 0.62) {
+          // Inner luminous core spheres: pure incandescent white -> aqua -> warm candy orange/peach glow!
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0.97)');
+          grad.addColorStop(0.38, p.tint === 'orange' ? 'rgba(255, 206, 152, 0.94)' : 'rgba(182, 255, 250, 0.95)');
+          grad.addColorStop(0.75, p.tint === 'orange' ? 'rgba(255, 148, 76, 0.88)' : 'rgba(87, 198, 255, 0.88)');
+          grad.addColorStop(1, 'rgba(56, 145, 235, 0.42)');
+        } else if (illum > 0.28) {
+          // Mid-layer aqua & candy-blue frosted glass spheres with warm candy-orange thin-film sheen
+          const midBright = p.tint === 'orange'
+            ? 'rgba(255, 184, 122, 0.85)'
+            : p.tint === 'aqua'
+              ? 'rgba(130, 252, 245, 0.86)'
+              : 'rgba(132, 206, 255, 0.86)';
+          const midBody = p.tint === 'orange'
+            ? 'rgba(255, 134, 62, 0.66)'
+            : p.tint === 'aqua'
+              ? 'rgba(42, 198, 214, 0.68)'
+              : 'rgba(58, 142, 238, 0.68)';
+
+          grad.addColorStop(0, midBright);
+          grad.addColorStop(0.55, midBody);
+          grad.addColorStop(0.88, 'rgba(22, 52, 118, 0.72)');
+          grad.addColorStop(1, 'rgba(12, 22, 56, 0.45)');
+        } else {
+          // Outer shadowed dark-navy obsidian glass spheres (so they blend silkily into space like temrysh.com!)
+          grad.addColorStop(0, p.tint === 'orange' ? 'rgba(255, 152, 88, 0.42)' : 'rgba(104, 214, 255, 0.42)');
+          grad.addColorStop(0.45, 'rgba(24, 52, 112, 0.54)');
+          grad.addColorStop(0.85, 'rgba(12, 20, 50, 0.70)');
+          grad.addColorStop(1, 'rgba(7, 10, 26, 0.25)');
+        }
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Delicate thin-film Fresnel specular rim on front-lit spheres
+        if (illum > 0.22 && r > 6) {
           ctx.beginPath();
-          ctx.arc(rp.cx, rp.cy, rr, 0, Math.PI * 2);
-          ctx.strokeStyle = rp.col;
-          ctx.globalAlpha = 1 - cycle;
-          ctx.lineWidth = 1.1;
+          ctx.arc(p.sx, p.sy, r - 0.5, 0, Math.PI * 2);
+          ctx.strokeStyle =
+            p.tint === 'orange'
+              ? `rgba(255, 178, 112, ${(illum * 0.48).toFixed(3)})`
+              : `rgba(164, 244, 255, ${(illum * 0.52).toFixed(3)})`;
+          ctx.lineWidth = 0.85;
           ctx.stroke();
         }
-        ctx.globalAlpha = 1;
       }
 
-      // 2. Ambient rising aqua micro-bubbles drifting continuously behind the name
-      if (!prefersReduced && sprites.length > 0) {
-        for (let i = 0; i < ambient.length; i++) {
-          const ab = ambient[i];
-          ab.y -= ab.vy * dt;
-          if (ab.y < -12) {
-            ab.y = height + 12;
-            ab.x = Math.random() * width;
-          }
-          const swayX = ab.x + Math.sin(now * 0.002 + ab.phase) * 8;
-          ctx.globalAlpha = ab.alpha;
-          const d = ab.r * 2.2;
-          ctx.drawImage(sprites[ab.spriteIdx], swayX - d * 0.5, ab.y - d * 0.5, d, d);
-        }
-        ctx.globalAlpha = 1;
-      }
-
-      // 3. Coalescing Glossy Aqua / Candy Blue / Candy Orange Name Bubbles
-      const ptr = pointerRef.current;
-      let totalSettledDist = 0;
-
-      for (let i = 0; i < bubbles.length; i++) {
-        const b = bubbles[i];
-
-        if (prefersReduced) {
-          b.x = b.tx;
-          b.y = b.ty;
-        } else if (elapsed < 0.35 + b.delay) {
-          // Phase 1: Buoyant rising aqua stream with gentle sinusoidal sway
-          b.y -= b.riseSpeed * dt;
-          b.x += Math.sin(now * 0.004 * b.wobbleFreq + b.wobblePhase) * 28 * dt;
-        } else {
-          // Phase 2 & 3: Buoyant spring attraction coalescing bubbles into "ANAS LATHEEF"
-          const dx = b.tx - b.x;
-          const dy = b.ty - b.y;
-          b.vx += dx * 0.115;
-          b.vy += dy * 0.115;
-
-          // Interactive liquid splash repulsion on cursor hover
-          if (ptr.inside) {
-            const pdx = b.x - ptr.x;
-            const pdy = b.y - ptr.y;
-            const distSq = pdx * pdx + pdy * pdy;
-            const repelR = 58;
-            if (distSq < repelR * repelR && distSq > 1) {
-              const dist = Math.sqrt(distSq);
-              const force = (1 - dist / repelR) * 5.6;
-              b.vx += (pdx / dist) * force;
-              b.vy += (pdy / dist) * force;
-            }
-          }
-
-          b.vx *= 0.77;
-          b.vy *= 0.77;
-          b.x += b.vx;
-          b.y += b.vy;
-          totalSettledDist += Math.abs(dx) + Math.abs(dy);
-        }
-
-        // Gentle alive buoyant breathing & wobble once settled
-        const bobX =
-          !prefersReduced && elapsed > 1.8
-            ? Math.sin(now * 0.0028 * b.wobbleFreq + b.wobblePhase) * 0.75
-            : 0;
-        const bobY =
-          !prefersReduced && elapsed > 1.8
-            ? Math.cos(now * 0.0024 * b.wobbleFreq + b.wobblePhase) * 0.85
-            : 0;
-
-        const breathe = 0.92 + 0.1 * Math.sin(now * 0.0038 + b.wobblePhase);
-        const drawDiam = b.radius * 2.55 * breathe;
-        const sprite = sprites[b.spriteIdx];
-        if (sprite) {
-          ctx.drawImage(
-            sprite,
-            b.x + bobX - drawDiam * 0.5,
-            b.y + bobY - drawDiam * 0.5,
-            drawDiam,
-            drawDiam
-          );
-        }
-      }
-
-      if (
-        !phaseRef.current.settled &&
-        (prefersReduced ||
-          (elapsed > 1.5 && bubbles.length > 0 && totalSettledDist / bubbles.length < 3.8))
-      ) {
-        phaseRef.current.settled = true;
-        setFormed(true);
-      }
-
-      rafRef.current = requestAnimationFrame(render);
+      rafRef.current = requestAnimationFrame(draw);
     };
 
-    rafRef.current = requestAnimationFrame(render);
+    rafRef.current = requestAnimationFrame(draw);
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(rafRef.current);
+      window.removeEventListener('resize', resize);
     };
   }, [active]);
 
-  const handlePointerMove = (e) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    pointerRef.current.x = e.clientX - rect.left;
-    pointerRef.current.y = e.clientY - rect.top;
-    pointerRef.current.inside = true;
-  };
-
-  const handlePointerLeave = () => {
-    pointerRef.current.inside = false;
-  };
-
   return (
-    <div className="relative w-full max-w-[540px] select-none">
-      {/* Accessible heading for screen readers & SEO */}
-      <h1 className="sr-only">Anas Latheef</h1>
-
-      {/* Interactive Aqua Bubble Coalescence Canvas */}
+    <div ref={wrapperRef} className="relative w-full max-w-[660px] select-none">
+      {/* Smooth temrysh.com 3D Frosted/Glass Aqua + Candy Blue + Candy Orange Bubble Cluster */}
       <div
-        ref={containerRef}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onClick={triggerSplash}
-        title="Click to splash and re-form aqua bubbles"
-        className="relative w-full h-[128px] sm:h-[158px] md:h-[180px] pointer-events-auto cursor-pointer group"
+        onClick={triggerReform}
+        title="Click to ripple bubbles"
+        className="pointer-events-auto cursor-pointer absolute -top-24 sm:-top-28 left-[16%] sm:left-[26%] w-[280px] h-[250px] sm:w-[370px] sm:h-[320px] z-0"
       >
-        {/* Soft Aqua + Candy Blue + Candy Orange ambient glow behind coalesced bubbles */}
-        <div
-          className={`pointer-events-none absolute -inset-x-6 -inset-y-4 rounded-full bg-gradient-to-r from-candy-mint/22 via-candy-sky/18 to-candy-tangerine/16 blur-3xl transition-opacity duration-1000 ${
-            formed ? 'opacity-100' : 'opacity-45'
-          }`}
-        />
-
-        <canvas ref={canvasRef} className="relative z-10 block w-full h-full" />
+        <canvas ref={canvasRef} className="block w-full h-full" />
       </div>
 
-      {/* Subtle interactive badge to replay aqua bubble coalescence */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          triggerSplash();
-        }}
-        className={`mt-2 mb-1 inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-candy-mint/85 hover:text-candy-sky transition-opacity duration-500 ${
-          formed ? 'opacity-95' : 'opacity-45'
-        }`}
-      >
-        <Sparkles className="w-3 h-3 text-candy-tangerine" />
-        <span>Aqua Bubble Synthesis · Click Name to Splash</span>
-      </button>
+      {/* Razor-Sharp, Ultra-Visible Cursor-Lit Name Display (temrysh.com [data-lit] typography) */}
+      <div className="relative z-10 pointer-events-none pt-14 sm:pt-16">
+        <h1
+          ref={nameRef}
+          className="temrysh-lit-name font-display font-semibold tracking-[-0.04em] leading-[0.88] text-[clamp(56px,8.2vw,118px)]"
+        >
+          <span className="block temrysh-reveal-1">Anas</span>
+          <span className="block temrysh-reveal-2">Latheef</span>
+        </h1>
+      </div>
     </div>
   );
 };

@@ -12,9 +12,6 @@ import {
   Mail,
   Code,
   MessageSquare,
-  Pause,
-  Play,
-  Move,
 } from 'lucide-react';
 import { ElementalUniverse } from './components/ElementalUniverse';
 import { AtomicNameReveal } from './components/AtomicNameReveal';
@@ -172,73 +169,6 @@ const useLiveClock = () => {
   return timeStr;
 };
 
-const HeroMissionBoard = ({ solarSpeed, setSolarSpeed }) => {
-  const clock = useLiveClock();
-  return (
-    <div className="hidden md:block pointer-events-auto w-full max-w-[420px] rounded-md border border-candy-gold/34 bg-gradient-to-b from-[#130D20]/96 to-[#080510]/97 p-3.5 shadow-[0_14px_40px_rgba(0,0,0,0.72)] backdrop-blur-md">
-      <div className="flex items-center justify-between border-b border-candy-gold/18 pb-2 mb-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono tracking-[0.2em] text-candy-gold uppercase">
-            SOL SYSTEM
-          </span>
-          <span className="px-1.5 py-0.5 border border-candy-gold/35 text-[9px] font-mono tracking-[0.16em] text-candy-goldLight">
-            ORBIT 01
-          </span>
-        </div>
-        <span className="font-mono text-xs font-semibold tracking-[0.15em] text-candy-gold">
-          {clock}
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <div className="flex items-center gap-2">
-          <span className="px-1.5 py-0.5 bg-candy-gold text-[#07050E] font-mono text-[10px] font-bold tracking-wider rounded-[2px]">
-            AL 01
-          </span>
-          <SplitFlapText text="NEPTUNE ORBIT" />
-        </div>
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono tracking-[0.14em] text-candy-mint uppercase">
-          <span className="w-1.5 h-1.5 rounded-full bg-candy-mint shadow-[0_0_8px_#38F2D6]" />
-          LIVE 3D
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-text-muted/85 uppercase tracking-[0.12em]">
-          <Move className="w-3 h-3 text-candy-gold" />
-          Drag right space to orbit
-        </span>
-
-        {/* Compact Integrated Hero Solar System Speed Controls */}
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setSolarSpeed((s) => (s === 0 ? 1 : 0))}
-            aria-label={solarSpeed === 0 ? 'Play orbits' : 'Pause orbits'}
-            className="px-2 py-0.5 text-[10px] font-mono border border-candy-gold/30 bg-white/5 hover:border-candy-gold text-candy-goldLight transition-colors inline-flex items-center gap-1"
-          >
-            {solarSpeed === 0 ? <Play className="w-2.5 h-2.5" /> : <Pause className="w-2.5 h-2.5" />}
-          </button>
-          {[0.5, 1, 2].map((spd) => (
-            <button
-              key={spd}
-              type="button"
-              onClick={() => setSolarSpeed(spd)}
-              className={`px-1.5 py-0.5 text-[10px] font-mono border transition-colors ${
-                solarSpeed === spd
-                  ? 'bg-candy-gold text-[#07050E] border-candy-gold font-bold'
-                  : 'border-white/15 bg-white/5 text-text-muted hover:text-white hover:border-candy-gold/45'
-              }`}
-            >
-              {spd}×
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const ArrivalMissionBoard = ({ onReturnTop }) => {
   const clock = useLiveClock();
   return (
@@ -288,9 +218,8 @@ const ArrivalMissionBoard = ({ onReturnTop }) => {
 // ============================================================================
 export default function App() {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [solarSpeed, setSolarSpeed] = useState(1);
   const [selectedSkill, setSelectedSkill] = useState(0);
-  const [companionMode, setCompanionMode] = useState('penguin'); // 'penguin' | 'ghost' | 'off'
+  const [companionMode, setCompanionMode] = useState('penguin'); // 'penguin' | 'antarctic' | 'ghost' | 'off'
 
   // Mutable high-frequency refs (ZERO React re-renders during scroll or animation!)
   const scrollStateRef = useRef({ target: 0, current: 0, velocity: 0 });
@@ -310,10 +239,6 @@ export default function App() {
   const pinSubRef = useRef(null);
   const detailsRef = useRef(null);
   const dragStateRef = useRef({ active: false, lastX: 0, lastY: 0 });
-
-  useEffect(() => {
-    solarSpeedRef.current = solarSpeed;
-  }, [solarSpeed]);
 
   // Compute virtual scroll anchor positions once on mount & resize (NO layout reads inside scroll/rAF!)
   useEffect(() => {
@@ -445,7 +370,9 @@ export default function App() {
   };
 
   const cycleCompanion = () => {
-    setCompanionMode((m) => (m === 'penguin' ? 'ghost' : m === 'ghost' ? 'off' : 'penguin'));
+    setCompanionMode((m) =>
+      m === 'penguin' ? 'antarctic' : m === 'antarctic' ? 'ghost' : m === 'ghost' ? 'off' : 'penguin'
+    );
   };
 
   const activeSkill = useMemo(() => SKILLS_LIST[selectedSkill], [selectedSkill]);
@@ -530,14 +457,14 @@ export default function App() {
          ==================================================================== */}
       <div className="fixed inset-0 z-10 pointer-events-none">
         {/* ------------------------------------------------------------------
-            STATION 01: HERO — INTEGRATED 3D SOLAR SYSTEM + ATOMIC NAME REVEAL
+            STATION 01: CLEAN HERO — SMOOTH BUBBLES + CRISP NAME + LIVE 3D SOLAR SYSTEM
            ------------------------------------------------------------------ */}
         <section
           ref={(el) => {
             panelRefs.current[0] = el;
           }}
-          aria-label="Hero — Solar System"
-          className="scrim-hero absolute inset-0 flex flex-col justify-between px-[4.5vw] pt-[74px] sm:pt-[86px] pb-[88px] sm:pb-[96px]"
+          aria-label="Hero"
+          className="scrim-hero absolute inset-0 flex flex-col justify-center px-[5vw] pt-[76px] pb-[92px]"
           style={{ opacity: 1, visibility: 'visible', pointerEvents: 'auto' }}
         >
           {/* Right-half transparent drag surface to orbit the Hero 3D Solar System (never blocks wheel!) */}
@@ -547,43 +474,25 @@ export default function App() {
             onPointerUp={onHeroDragUp}
             onPointerCancel={onHeroDragUp}
             title="Drag to orbit the 3D Solar System"
-            className="hidden md:block absolute top-24 bottom-24 left-[46%] right-0 z-0 cursor-grab active:cursor-grabbing"
+            className="hidden md:block absolute top-24 bottom-24 left-[48%] right-0 z-0 cursor-grab active:cursor-grabbing"
           />
 
-          {/* Top-Left Split-Flap Mission Departure Board */}
-          <div className="relative z-10 mt-10 sm:mt-2">
-            <HeroMissionBoard solarSpeed={solarSpeed} setSolarSpeed={setSolarSpeed} />
-          </div>
-
-          {/* Bottom-Left Hero Editorial Stack + Atomic Coalescence Name */}
-          <div className="relative z-10 max-w-[540px] flex flex-col items-start">
-            <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.22em] uppercase text-candy-gold mb-1">
-              01 · SOLAR SYSTEM · DEPARTURE
-            </p>
-            <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.16em] uppercase text-candy-tangerine/95 mb-2">
-              LOGISTICS, INVENTORY &amp; AI AUTOMATION SPECIALIST
-            </p>
-
-            {/* Atoms Coalescing Into "ANAS LATHEEF" */}
+          {/* Clean, Uncluttered Hero Name Section (temrysh.com smooth bubbles + crisp typography) */}
+          <div className="relative z-10 max-w-[580px] flex flex-col items-start">
             <AtomicNameReveal active={activeIndex === 0} />
 
-            <p className="mt-3 text-sm sm:text-base text-text-main/85 font-light leading-relaxed max-w-[440px]">
-              Architecting reactive supply chains, predictive inventory intelligence, and autonomous AI systems across six orbital sectors.
+            <p className="mt-5 font-mono text-xs sm:text-sm tracking-[0.2em] uppercase text-candy-goldLight/95 drop-shadow-[0_2px_12px_rgba(7,5,14,0.95)]">
+              Logistics, Inventory &amp; AI Specialist
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={() => scrollToStation(1)}
-                className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
-              >
-                <span>Scroll to Launch</span>
-                <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
-              </button>
-              <span className="text-[10px] font-mono tracking-[0.16em] text-text-muted/65 uppercase">
-                Type anywhere for cursor chat
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => scrollToStation(1)}
+              className="mt-7 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
+            >
+              <span>Scroll</span>
+              <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
+            </button>
           </div>
         </section>
 
@@ -977,7 +886,7 @@ export default function App() {
           </span>
         </button>
 
-        {/* Right Live Orbital Telemetry Pill + kyh.io Companion Switcher */}
+        {/* Right Minimal Planet Status + Penguin/Antarctic Companion Switcher */}
         <div className="pointer-events-auto flex items-center rounded-full border border-candy-gold/25 bg-[#0D0818]/82 backdrop-blur-md divide-x divide-candy-gold/20 text-[10px] font-mono tracking-[0.16em] uppercase shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
           <div className="flex items-center gap-2 px-3 py-1.5">
             <span
@@ -988,9 +897,9 @@ export default function App() {
               }}
             />
             <span className="hidden md:inline text-candy-goldLight">
-              SOL 01 · {PLANET_SECTORS[activeIndex].shortLabel}
+              {PLANET_SECTORS[activeIndex].shortLabel}
             </span>
-            <span ref={telemetryRef} className="text-text-muted">
+            <span ref={telemetryRef} className={activeIndex === 0 ? 'hidden' : 'text-text-muted'}>
               0.00 AU · IN ORBIT
             </span>
           </div>
@@ -998,11 +907,20 @@ export default function App() {
           <button
             type="button"
             onClick={cycleCompanion}
-            title="Switch kyh.io cursor companion (Penguin / Ghost / Off)"
-            className="px-3 py-1.5 text-candy-gold hover:text-white transition-colors whitespace-nowrap"
+            title="Switch cursor companion (Penguin / Antarctic / Ghost / Off)"
+            className={`px-3 py-1.5 transition-colors whitespace-nowrap ${
+              companionMode === 'antarctic'
+                ? 'text-candy-mint hover:text-white'
+                : 'text-candy-gold hover:text-white'
+            }`}
           >
-            BUDDY:{' '}
-            {companionMode === 'penguin' ? 'PENGUIN' : companionMode === 'ghost' ? 'GHOST' : 'OFF'}
+            {companionMode === 'penguin'
+              ? 'PENGUIN'
+              : companionMode === 'antarctic'
+                ? 'ANTARCTIC ❄'
+                : companionMode === 'ghost'
+                  ? 'GHOST'
+                  : 'OFF'}
           </button>
         </div>
       </header>
@@ -1058,15 +976,6 @@ export default function App() {
           className="shrink-0 px-3.5 py-1.5 bg-candy-gold hover:bg-[#FFF9F2] font-mono text-[10px] font-bold tracking-[0.16em] text-[#07050E] uppercase transition-colors shadow-[0_0_20px_rgba(255,210,76,0.38)]"
         >
           CONTACT ↗
-        </button>
-
-        <button
-          type="button"
-          onClick={() => scrollToStation(5)}
-          className="shrink-0 px-3 py-1.5 border border-dashed border-white/25 bg-[#0D0818]/75 backdrop-blur-md font-mono text-[10px] tracking-[0.14em] text-text-muted hover:border-candy-gold hover:text-candy-goldLight uppercase transition-colors"
-        >
-          <span className="hidden md:inline">SKIP JOURNEY ↓</span>
-          <span className="md:hidden">SKIP ↓</span>
         </button>
       </nav>
 

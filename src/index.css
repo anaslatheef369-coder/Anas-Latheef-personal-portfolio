@@ -107,6 +107,63 @@
   animation: caretBlink 0.95s steps(1, end) infinite;
 }
 
+/* temrysh.com cursor-lit iridescent typography (razor-sharp legibility + aqua/candy-blue/candy-orange light wash) */
+.temrysh-lit-name {
+  --mx: 42%;
+  --my: 46%;
+  background-color: #FFF9F2;
+  background-image: radial-gradient(
+    circle 360px at var(--mx) var(--my),
+    #FFFFFF 0%,
+    #88FFF7 16%,
+    #57B8FF 36%,
+    #FF9E54 58%,
+    #FFF7EA 84%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 28px rgba(7, 5, 14, 0.92)) drop-shadow(0 0 18px rgba(87, 184, 255, 0.24));
+}
+
+@keyframes temryshTitleReveal {
+  0% {
+    opacity: 0;
+    filter: blur(14px);
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0px);
+  }
+}
+
+.temrysh-reveal-1 {
+  animation: temryshTitleReveal 0.85s cubic-bezier(0.16, 0.8, 0.2, 1) 0.12s both;
+}
+
+.temrysh-reveal-2 {
+  animation: temryshTitleReveal 0.95s cubic-bezier(0.16, 0.8, 0.2, 1) 0.28s both;
+}
+
+/* Antarctic Aurora Australis subtle polar ribbon shimmer */
+@keyframes auroraDrift {
+  0%, 100% {
+    transform: translateX(-4%) scaleY(1);
+  }
+  50% {
+    transform: translateX(4%) scaleY(1.12);
+  }
+}
+
+.antarctic-aurora {
+  background:
+    radial-gradient(62% 100% at 22% 0%, rgba(56, 242, 232, 0.42) 0%, rgba(87, 184, 255, 0.22) 45%, transparent 80%),
+    radial-gradient(58% 95% at 75% 0%, rgba(87, 184, 255, 0.38) 0%, rgba(155, 135, 255, 0.18) 48%, transparent 82%);
+  animation: auroraDrift 9s ease-in-out infinite;
+}
+
 @layer utilities {
   .glass-panel {
     @apply bg-surface backdrop-blur-[14px] border border-candy-gold/25;
