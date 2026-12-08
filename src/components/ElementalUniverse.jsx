@@ -523,6 +523,122 @@ void main() {
 }
 `;
 
+// 6. TEMRYSH.COM-QUALITY 3D INSTANCED GLASS BUBBLES SHADER (Subsurface Coral-Orange + Mint-Aqua Thin-Film Iridescence + Obsidian Depth)
+const TEMRYSH_BUBBLE_VERTEX = /* glsl */ `
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+varying vec3 vViewDir;
+
+void main() {
+  mat4 instMat = modelMatrix * instanceMatrix;
+  vec4 wp = instMat * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNormal = normalize(mat3(instMat) * normal);
+  vViewDir = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const TEMRYSH_BUBBLE_FRAGMENT = /* glsl */ `
+uniform vec3 uLightPos;
+uniform float uTime;
+
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+varying vec3 vViewDir;
+
+void main() {
+  vec3 N = normalize(vWorldNormal);
+  vec3 V = normalize(vViewDir);
+  vec3 Lvec = uLightPos - vWorldPos;
+  float dist = length(Lvec);
+  vec3 L = Lvec / max(dist, 0.0001);
+
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float ndl = max(dot(N, L), 0.0);
+  float fresnel = pow(1.0 - ndv, 2.35);
+
+  // Smooth inverse-square physical falloff from the volumetric cursor/core lamp
+  float atten = 1.0 / (1.0 + 0.92 * dist * dist + 0.34 * dist * dist * dist);
+  float nearHeat = smoothstep(0.16, 0.72, atten);
+  float wrapDiff = clamp((dot(N, L) + 0.45) / 1.45, 0.0, 1.0);
+
+  // Deep satin obsidian-midnight base sphere shading (exact dark-depth spheres in reference!)
+  float skyShade = 0.5 + 0.5 * N.y;
+  vec3 baseObsidian = mix(vec3(0.018, 0.030, 0.060), vec3(0.052, 0.088, 0.155), skyShade * 0.65);
+
+  // Mid-range cool frosted slate-blue & icy sky-blue lighting
+  vec3 midBlue = vec3(0.28, 0.56, 0.94) * wrapDiff * atten * (1.0 - nearHeat * 0.50) * 1.25;
+  vec3 slateFill = vec3(0.14, 0.25, 0.44) * pow(1.0 - ndv, 1.45) * smoothstep(0.02, 0.42, atten) * 0.78;
+
+  // Near-lamp subsurface scattering + thin-film interference (rich coral-orange belly + mint-aqua grazing rim, ZERO white-out!)
+  float backTransmit = pow(clamp(dot(V, -L), 0.0, 1.0), 2.0) * (0.30 + 0.70 * fresnel);
+  vec3 coralCore = mix(vec3(0.96, 0.30, 0.20), vec3(1.00, 0.62, 0.46), pow(wrapDiff, 1.4));
+  vec3 mintRim   = vec3(0.32, 0.98, 0.78); // Vivid seafoam / aqua iridescent Fresnel edge
+  vec3 cyanEdge  = vec3(0.26, 0.80, 0.98);
+
+  // Thin-film spectral transition across viewing angle (coral-peach center -> mint-aqua grazing rim)
+  vec3 thinFilm = mix(mintRim, coralCore, smoothstep(0.14, 0.66, ndv));
+  thinFilm = mix(cyanEdge, thinFilm, smoothstep(0.03, 0.20, ndv));
+
+  vec3 nearGlow = thinFilm * (0.50 + 0.62 * wrapDiff + 0.45 * backTransmit) * nearHeat * 1.12;
+
+  // Delicate warm pinpoint highlight ONLY on the single closest sphere grazing the lamp
+  float hotCore = pow(max(0.0, ndl * nearHeat), 3.6) * smoothstep(0.68, 0.98, atten);
+  nearGlow = mix(nearGlow, vec3(1.0, 0.93, 0.86), hotCore * 0.58);
+
+  // Crisp glossy specular reflection facing the lamp
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), 38.0);
+  vec3 specCol = mix(vec3(0.54, 0.80, 1.0), vec3(1.0, 0.92, 0.85), nearHeat) * spec * (0.28 + atten * 1.15);
+
+  // Razor-clean grazing rim on mid & far spheres facing the lamp (exact photographic edge definition)
+  float lightSide = smoothstep(-0.28, 0.85, dot(N, L));
+  vec3 rimCol = mix(vec3(0.16, 0.44, 0.92), mintRim, nearHeat);
+  vec3 rim = rimCol * fresnel * (0.12 + 0.88 * lightSide) * (0.20 + atten * 1.35);
+
+  vec3 col = baseObsidian + slateFill + midBlue + nearGlow + specCol + rim;
+
+  // Subtle atmospheric aerial perspective haze around the glowing lamp
+  float fogHaze = smoothstep(0.05, 0.62, atten) * 0.08;
+  col += vec3(0.24, 0.40, 0.64) * fogHaze;
+
+  // Soft filmic shoulder to prevent harsh white-out clipping
+  col = col / (vec3(1.0) + col * 0.22);
+
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+// Volumetric Point Lamp Halo Shader (tight pinpoint white core + subtle moody steel-blue mist, zero blown-out white blob!)
+const VOLUMETRIC_LAMP_VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const VOLUMETRIC_LAMP_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  float d = length(vUv - 0.5) * 2.0;
+  if (d > 1.0) discard;
+
+  // Tight crisp pinpoint lamp core + refined icy-cyan halo + moody slate-blue atmospheric mist
+  float core  = exp(-d * d * 85.0);
+  float inner = exp(-d * d * 18.0);
+  float haze  = pow(max(0.0, 1.0 - d), 2.4);
+
+  vec3 col = vec3(0.18, 0.34, 0.58) * haze * 0.44
+           + vec3(0.55, 0.78, 0.98) * inner * 0.55
+           + vec3(1.00, 0.98, 0.95) * core * 0.95;
+
+  float alpha = clamp(haze * 0.28 + inner * 0.42 + core * 0.88, 0.0, 0.92);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
 // ============================================================================
 // PLANET TYPE ENUM & STATION CAMERA CHOREOGRAPHY
 // ============================================================================
@@ -970,7 +1086,7 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
   });
 
   return (
-    <group ref={systemRef} position={[1.55, 0.12, -1.0]} scale={0.78} rotation={[0.44, 0, -0.11]}>
+    <group ref={systemRef} position={[2.05, 0.08, -1.35]} scale={0.74} rotation={[0.44, 0, -0.11]}>
       {/* Blazing Photorealistic Sun */}
       <mesh ref={sunMeshRef}>
         <sphereGeometry args={[0.94, 64, 64]} />
@@ -1209,6 +1325,231 @@ const StationPlanet = ({
 };
 
 // ============================================================================
+// HERO 3D WEBGL INSTANCED GLASS BUBBLES (EXACT TEMRYSH.COM SHADER QUALITY!)
+// ============================================================================
+const BUBBLE_COUNT = 380;
+const _bDummy = new THREE.Object3D();
+const _bLightTarget = new THREE.Vector3();
+
+function createHeroBubblePool() {
+  let seed = 884217;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const arr = [];
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+  for (let i = 0; i < BUBBLE_COUNT; i++) {
+    // 145 upper-left glowing hero cluster spheres + 235 deep-field spheres cleanly framing the left half (never blocking Sun/Saturn!)
+    const isCluster = i < 145;
+    let tx;
+    let ty;
+    let tz;
+
+    if (isCluster) {
+      const layer = Math.pow((i + 0.5) / 145, 0.45);
+      const fy = 1 - (i / 144) * 2;
+      const fr = Math.sqrt(Math.max(0, 1 - fy * fy));
+      const theta = goldenAngle * i;
+      const rShell = 0.2 + layer * 1.25;
+      tx = -2.45 + Math.cos(theta) * fr * rShell * 1.15;
+      ty = 1.25 + fy * rShell * 0.88;
+      tz = 0.55 + Math.sin(theta) * fr * rShell * 0.85;
+    } else {
+      // Deep 3D seabed/cloud of smooth glass spheres confined to the left hero composition (x: -5.2 to -0.65)
+      const spreadX = rand() * 4.55;
+      const depthBias = Math.pow(rand(), 0.72);
+      tx = -5.2 + spreadX;
+      ty = -2.4 + (1 - depthBias) * 3.8 + (rand() - 0.5) * 0.7;
+      tz = -1.1 + rand() * 2.3;
+    }
+
+    // Opening scattered positions so all spheres smoothly swarm together when opening the Hero!
+    const scatterAng = rand() * Math.PI * 2;
+    const scatterR = 2.4 + rand() * 2.8;
+    const sx = -2.6 + Math.cos(scatterAng) * scatterR;
+    const sy = 0.8 + Math.sin(scatterAng) * scatterR * 0.85;
+    const sz = tz + (rand() - 0.5) * 1.8;
+
+    arr.push({
+      x: sx,
+      y: sy,
+      z: sz,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      tx,
+      ty,
+      tz,
+      isCluster,
+      radius: isCluster
+        ? 0.068 + Math.pow(rand(), 1.4) * 0.125
+        : 0.05 + Math.pow(rand(), 1.5) * 0.145,
+      phase: rand() * Math.PI * 2,
+      speed: 0.45 + rand() * 0.75,
+      orbitR: 0.055 + rand() * 0.12,
+    });
+  }
+  return arr;
+}
+
+const TemryshBubbleField3D = ({ pointerNdcRef, scrollStateRef, bubblePulseRef }) => {
+  const meshRef = useRef();
+  const matRef = useRef();
+  const lampRef = useRef();
+  const spheresRef = useRef(null);
+  const lightPosRef = useRef(new THREE.Vector3(-2.45, 1.55, 1.15));
+  const lastPulseRef = useRef(0);
+
+  const bubbleUniforms = useMemo(
+    () => ({
+      uLightPos: { value: new THREE.Vector3(-2.45, 1.55, 1.15) },
+      uTime: { value: 0 },
+    }),
+    []
+  );
+
+  useFrame((state, delta) => {
+    if (!spheresRef.current) {
+      spheresRef.current = createHeroBubblePool();
+    }
+    const spheres = spheresRef.current;
+
+    // Pause sphere simulation once scrolled past Hero so planetary sections use 0% extra CPU
+    if (scrollStateRef.current.current > 0.18) {
+      if (meshRef.current) meshRef.current.visible = false;
+      if (lampRef.current) lampRef.current.visible = false;
+      return;
+    }
+    if (meshRef.current) meshRef.current.visible = true;
+    if (lampRef.current) lampRef.current.visible = true;
+
+    const dt = Math.min(delta, 0.04);
+    const t = state.clock.elapsedTime;
+
+    // Replay convergence wave whenever user clicks "ANAS LATHEEF"
+    if (bubblePulseRef?.current && bubblePulseRef.current.count !== lastPulseRef.current) {
+      lastPulseRef.current = bubblePulseRef.current.count;
+      for (let i = 0; i < spheres.length; i++) {
+        const s = spheres[i];
+        const dx = s.x - (-2.45);
+        const dy = s.y - 1.15;
+        const len = Math.hypot(dx, dy) || 1;
+        s.vx += (dx / len) * (3.6 + (i % 7) * 0.32);
+        s.vy += (dy / len) * (3.4 + (i % 5) * 0.32);
+        s.vz += ((i % 3) - 1) * 1.4;
+      }
+    }
+
+    // Smoothly track cursor with the 3D volumetric point light within the left sphere cluster
+    const px = pointerNdcRef?.current?.x ?? -0.5;
+    const py = pointerNdcRef?.current?.y ?? 0.32;
+    const clampedX = Math.max(-4.1, Math.min(-0.85, px * 3.8 - 0.65));
+    const clampedY = Math.max(-1.05, Math.min(2.55, py * 2.2 + 0.72));
+    _bLightTarget.set(
+      clampedX + Math.sin(t * 0.55) * 0.16,
+      clampedY + Math.cos(t * 0.48) * 0.12,
+      1.12 + Math.sin(t * 0.4) * 0.18
+    );
+    lightPosRef.current.lerp(_bLightTarget, 1 - Math.exp(-5.2 * dt));
+
+    const lp = lightPosRef.current;
+
+    if (matRef.current) {
+      matRef.current.uniforms.uLightPos.value.copy(lp);
+      matRef.current.uniforms.uTime.value = t;
+    }
+
+    if (lampRef.current) {
+      lampRef.current.position.copy(lp);
+      lampRef.current.quaternion.copy(state.camera.quaternion);
+    }
+
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    const openingTight = t < 1.55 ? 1.0 : 0.0;
+
+    for (let i = 0; i < BUBBLE_COUNT; i++) {
+      const s = spheres[i];
+
+      const driftX = Math.sin(t * s.speed + s.phase) * s.orbitR;
+      const driftY = Math.cos(t * s.speed * 0.85 + s.phase) * s.orbitR;
+      const driftZ = Math.sin(t * s.speed * 0.7 + s.phase * 1.3) * s.orbitR;
+
+      const gx = openingTight > 0.5 && s.isCluster
+        ? THREE.MathUtils.lerp(s.tx, -2.45 + (s.tx + 2.45) * 0.55, 0.82) + driftX
+        : s.tx + driftX;
+      const gy = openingTight > 0.5 && s.isCluster
+        ? THREE.MathUtils.lerp(s.ty, 1.25 + (s.ty - 1.25) * 0.55, 0.82) + driftY
+        : s.ty + driftY;
+      const gz = s.tz + driftZ;
+
+      const spring = openingTight > 0.5 ? 5.2 : 3.2;
+      s.vx += (gx - s.x) * spring * dt;
+      s.vy += (gy - s.y) * spring * dt;
+      s.vz += (gz - s.z) * spring * dt;
+
+      const ldx = lp.x - s.x;
+      const ldy = lp.y - s.y;
+      const ldz = lp.z - s.z;
+      const ld2 = ldx * ldx + ldy * ldy + ldz * ldz;
+      if (ld2 < 2.25 && ld2 > 0.16) {
+        const ld = Math.sqrt(ld2);
+        const swirl = (1 - ld / 1.5) * 0.82 * dt;
+        s.vx += (-ldy / ld) * swirl;
+        s.vy += (ldx / ld) * swirl;
+      }
+
+      const damp = Math.exp(-3.4 * dt);
+      s.vx *= damp;
+      s.vy *= damp;
+      s.vz *= damp;
+
+      s.x += s.vx * dt * 2.2;
+      s.y += s.vy * dt * 2.2;
+      s.z += s.vz * dt * 2.2;
+
+      _bDummy.position.set(s.x, s.y, s.z);
+      _bDummy.scale.setScalar(s.radius);
+      _bDummy.updateMatrix();
+      mesh.setMatrixAt(i, _bDummy.matrix);
+    }
+
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group>
+      {/* 380 True 3D Depth-Buffered Iridescent Glass Spheres */}
+      <instancedMesh ref={meshRef} args={[null, null, BUBBLE_COUNT]} frustumCulled={false}>
+        <sphereGeometry args={[1, 28, 28]} />
+        <shaderMaterial
+          ref={matRef}
+          vertexShader={TEMRYSH_BUBBLE_VERTEX}
+          fragmentShader={TEMRYSH_BUBBLE_FRAGMENT}
+          uniforms={bubbleUniforms}
+        />
+      </instancedMesh>
+
+      {/* Refined Volumetric Point Lamp Glow (occluded naturally by foreground 3D spheres!) */}
+      <mesh ref={lampRef} position={[-2.45, 1.55, 1.15]}>
+        <planeGeometry args={[3.8, 3.8]} />
+        <shaderMaterial
+          vertexShader={VOLUMETRIC_LAMP_VERTEX}
+          fragmentShader={VOLUMETRIC_LAMP_FRAGMENT}
+          transparent
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
+  );
+};
+
+// ============================================================================
 // MAIN ELEMENTAL UNIVERSE — CONTINUOUS 3D STAGE + SMOOTH CAMERA + 3D PINS
 // ============================================================================
 export const ElementalUniverse = ({
@@ -1216,6 +1557,7 @@ export const ElementalUniverse = ({
   solarSpeedRef,
   heroOrbitRef,
   pointerNdcRef,
+  bubblePulseRef,
   pinElementRef,
   pinTitleRef,
   pinSubRef,
@@ -1388,8 +1730,13 @@ export const ElementalUniverse = ({
         />
       </Points>
 
-      {/* STATION 01 (HERO): INTEGRATED HYPER-REALISTIC 3D SOLAR SYSTEM */}
+      {/* STATION 01 (HERO): INTEGRATED HYPER-REALISTIC 3D SOLAR SYSTEM + TEMRYSH 3D IRIDESCENT BUBBLES */}
       <HeroSolarSystem speedRef={solarSpeedRef} heroOrbitRef={heroOrbitRef} />
+      <TemryshBubbleField3D
+        pointerNdcRef={pointerNdcRef}
+        scrollStateRef={scrollStateRef}
+        bubblePulseRef={bubblePulseRef}
+      />
 
       {/* STATION 02 (ABOUT): CLOSE-UP EARTH + DRIFTING CLOUDS + NIGHT CITY LIGHTS + MOON */}
       <StationPlanet

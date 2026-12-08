@@ -107,26 +107,22 @@
   animation: caretBlink 0.95s steps(1, end) infinite;
 }
 
-/* temrysh.com cursor-lit iridescent typography (razor-sharp legibility over smooth 3D glass bubbles) */
+/* temrysh.com cursor-lit iridescent typography (razor-sharp ALL CAPS legibility over GPU 3D glass spheres) */
 .temrysh-lit-name {
-  --mx: 44%;
-  --my: 48%;
+  --mx: 40%;
+  --my: 44%;
   background-color: #FFFFFF;
   background-image: radial-gradient(
-    circle 360px at var(--mx) var(--my),
+    circle 380px at var(--mx) var(--my),
     #FFFFFF 0%,
-    #B4FFF9 18%,
-    #7FD0FF 38%,
-    #FFB06B 60%,
-    #FFFDF8 84%
+    #9CFFF0 16%,
+    #7CCBFF 36%,
+    #FF9470 58%,
+    #F8F6F2 84%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter:
-    drop-shadow(0 2px 6px rgba(5, 4, 14, 0.96))
-    drop-shadow(0 6px 26px rgba(5, 4, 14, 0.92))
-    drop-shadow(0 0 18px rgba(88, 255, 245, 0.25));
 }
 
 @keyframes temryshTitleReveal {
@@ -214,9 +210,7 @@
   }
 
   .scrim-hero {
-    background:
-      linear-gradient(90deg, rgba(7, 5, 14, 0.84) 0%, rgba(7, 5, 14, 0.44) 38%, rgba(7, 5, 14, 0) 64%),
-      linear-gradient(0deg, rgba(7, 5, 14, 0.84) 0%, rgba(7, 5, 14, 0) 42%);
+    background: linear-gradient(0deg, rgba(7, 5, 14, 0.72) 0%, rgba(7, 5, 14, 0) 24%);
   }
 
   .split-flap-cell {

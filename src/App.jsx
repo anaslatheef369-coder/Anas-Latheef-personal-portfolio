@@ -225,7 +225,8 @@ export default function App() {
   const scrollStateRef = useRef({ target: 0, current: 0, velocity: 0 });
   const solarSpeedRef = useRef(1);
   const heroOrbitRef = useRef({ yaw: 0, pitch: 0 });
-  const pointerNdcRef = useRef({ x: 0, y: 0 });
+  const pointerNdcRef = useRef({ x: -0.42, y: 0.22 });
+  const bubblePulseRef = useRef({ count: 0 });
   const maxScrollRef = useRef(1);
   const stationScrollYRef = useRef([]);
   const activeIdxRef = useRef(0);
@@ -391,7 +392,7 @@ export default function App() {
       >
         <Canvas
           camera={{ position: [-0.35, 1.65, 7.6], fov: 46 }}
-          dpr={[1, 1.5]}
+          dpr={[1, 2]}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
           <Suspense fallback={null}>
@@ -400,6 +401,7 @@ export default function App() {
               solarSpeedRef={solarSpeedRef}
               heroOrbitRef={heroOrbitRef}
               pointerNdcRef={pointerNdcRef}
+              bubblePulseRef={bubblePulseRef}
               pinElementRef={pinElementRef}
               pinTitleRef={pinTitleRef}
               pinSubRef={pinSubRef}
@@ -477,18 +479,23 @@ export default function App() {
             className="hidden md:block absolute top-24 bottom-24 left-[48%] right-0 z-0 cursor-grab active:cursor-grabbing"
           />
 
-          {/* Clean, Uncluttered Hero Name Section (temrysh.com smooth bubbles + crisp typography) */}
-          <div className="relative z-10 max-w-[580px] flex flex-col items-start">
-            <AtomicNameReveal active={activeIndex === 0} />
+          {/* Clean, Uncluttered Hero Name Section (ALL CAPS razor-sharp name + GPU 3D glass bubbles behind) */}
+          <div className="relative z-10 max-w-[600px] flex flex-col items-start">
+            <AtomicNameReveal
+              active={activeIndex === 0}
+              onPulseBubbles={() => {
+                bubblePulseRef.current.count += 1;
+              }}
+            />
 
-            <p className="mt-5 font-mono text-xs sm:text-sm tracking-[0.2em] uppercase text-candy-goldLight/95 drop-shadow-[0_2px_12px_rgba(7,5,14,0.95)]">
+            <p className="mt-5 inline-block px-3 py-1.5 rounded-sm bg-[#07050E]/68 backdrop-blur-sm border border-candy-gold/25 font-mono text-xs sm:text-sm tracking-[0.2em] uppercase text-candy-goldLight drop-shadow-[0_2px_12px_rgba(7,5,14,0.95)]">
               Logistics, Inventory &amp; AI Specialist
             </p>
 
             <button
               type="button"
               onClick={() => scrollToStation(1)}
-              className="mt-7 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
+              className="mt-6 inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-[#07050E]/65 backdrop-blur-sm border border-white/12 hover:border-candy-gold font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
             >
               <span>Scroll</span>
               <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
