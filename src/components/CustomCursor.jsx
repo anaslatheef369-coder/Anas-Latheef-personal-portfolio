@@ -1,72 +1,756 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
 
-export const CustomCursor = () => {
-  const [mousePosition, setMousePosition] = useState({ x: -100, y: -100 });
-  const [isHovering, setIsHovering] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
+// Exact kyh.io beveled pointer SVG arrow, gilded in signature Candy Golden gradient
+const KYH_GOLD_CURSOR_URI =
+  'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFF3AE%22%2F%3E%3Cstop%20offset%3D%220.52%22%20stop-color%3D%22%23FFD24C%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23F59E0B%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23g)%22%20stroke%3D%22%23FFF8D6%22%20stroke-width%3D%221.35%22%2F%3E%3C%2Fsvg%3E") 2 2, auto';
+
+const KYH_POINTER_CURSOR_URI =
+  'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFF3AE%22%2F%3E%3Cstop%20offset%3D%220.45%22%20stop-color%3D%22%23FFD24C%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23FF5C8D%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23p)%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%221.45%22%2F%3E%3C%2Fsvg%3E") 2 2, pointer';
+
+const CONFETTI_COLORS = ['#FFD24C', '#FFF0A6', '#FF8C42', '#FF5C8D', '#38F2D6', '#9B87FF'];
+
+const SLIDE_QUIPS = ['Wheee!', 'Belly slide!', 'Warp slide!'];
+const POKE_QUIPS = ['Squawk!', 'Candy gold!', 'To orbit!'];
+const PET_QUIPS = ['♥', '*happy flap*', '✨'];
+const JUMP_QUIPS = ['!', 'eep!', '✦'];
+
+function createVerletChain(count, segLen, startX, startY) {
+  const pts = [];
+  for (let i = 0; i < count; i++) {
+    pts.push({
+      x: startX - i * segLen,
+      y: startY + i * 2,
+      ox: startX - i * segLen,
+      oy: startY + i * 2,
+    });
+  }
+  return pts;
+}
+
+function stepVerletChain(pts, anchorX, anchorY, segLen, dt, gravity = 280, drag = 0.03) {
+  pts[0].x = anchorX;
+  pts[0].y = anchorY;
+  const dt2 = dt * dt;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i];
+    const vx = (p.x - p.ox) * (1 - drag);
+    const vy = (p.y - p.oy) * (1 - drag);
+    p.ox = p.x;
+    p.oy = p.y;
+    p.x += vx;
+    p.y += vy + gravity * dt2;
+  }
+  for (let iter = 0; iter < 4; iter++) {
+    pts[0].x = anchorX;
+    pts[0].y = anchorY;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy) || 0.0001;
+      const diff = (d - segLen) / d;
+      if (i === 1) {
+        b.x -= dx * diff;
+        b.y -= dy * diff;
+      } else {
+        a.x += dx * diff * 0.35;
+        a.y += dy * diff * 0.35;
+        b.x -= dx * diff * 0.65;
+        b.y -= dy * diff * 0.65;
+      }
+    }
+  }
+}
+
+function chainToPath(pts) {
+  if (pts.length < 2) return '';
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+    const my = (pts[i].y + pts[i + 1].y) * 0.5;
+    d += ` Q ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+  return d;
+}
+
+export const CustomCursor = ({ companionMode = 'penguin' }) => {
+  const [enabled] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return (
+      window.matchMedia('(pointer: fine)').matches &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  });
+  const [bubble, setBubble] = useState(null); // { text, key }
+  const [chatText, setChatText] = useState('');
+
+  // Direct DOM refs — ZERO React re-renders on pointermove!
+  const companionGroupRef = useRef(null);
+  const bodyGroupRef = useRef(null);
+  const leftFootRef = useRef(null);
+  const rightFootRef = useRef(null);
+  const leftWingRef = useRef(null);
+  const rightWingRef = useRef(null);
+  const pupilsRef = useRef(null);
+  const eyelidsRef = useRef(null);
+  const scarfTail1Ref = useRef(null);
+  const scarfTail2Ref = useRef(null);
+  const ghostTailRef = useRef(null);
+  const bubblePosRef = useRef(null);
+  const chatPosRef = useRef(null);
+  const burstCanvasRef = useRef(null);
+
+  const companionModeRef = useRef(companionMode);
 
   useEffect(() => {
-    // Only show custom cursor on fine-pointer (mouse) devices
-    const isFinePointer = window.matchMedia('(pointer: fine)').matches;
-    if (!isFinePointer) return;
+    companionModeRef.current = companionMode;
+  }, [companionMode]);
 
-    const updateMousePosition = (e) => {
-      setIsVisible(true);
-      setMousePosition({ x: e.clientX, y: e.clientY });
-    };
+  const particlesRef = useRef([]);
+  const bubbleTimerRef = useRef(0);
+  const chatTimerRef = useRef(0);
 
-    const handleMouseOver = (e) => {
-      if (
-        e.target.tagName.toLowerCase() === 'a' ||
-        e.target.tagName.toLowerCase() === 'button' ||
-        e.target.closest('a') ||
-        e.target.closest('button')
-      ) {
-        setIsHovering(true);
-      } else {
-        setIsHovering(false);
-      }
-    };
+  // Detect fine-pointer desktop device and apply gilded kyh.io SVG CSS cursor
+  useEffect(() => {
+    const isFine = window.matchMedia('(pointer: fine)').matches;
+    if (!isFine) return;
 
-    const handleMouseLeave = () => setIsVisible(false);
-
-    window.addEventListener('mousemove', updateMousePosition);
-    window.addEventListener('mouseover', handleMouseOver);
-    document.addEventListener('mouseleave', handleMouseLeave);
+    // Apply kyh.io gilded candy-gold cursor CSS (zero lag!)
+    const styleEl = document.createElement('style');
+    styleEl.setAttribute('data-kyh-cursor', 'true');
+    styleEl.textContent = `
+      html, body { cursor: ${KYH_GOLD_CURSOR_URI}; }
+      a, button, summary, [role="button"], .cursor-pointer { cursor: ${KYH_POINTER_CURSOR_URI} !important; }
+    `;
+    document.head.appendChild(styleEl);
 
     return () => {
-      window.removeEventListener('mousemove', updateMousePosition);
-      window.removeEventListener('mouseover', handleMouseOver);
-      document.removeEventListener('mouseleave', handleMouseLeave);
+      styleEl.remove();
     };
   }, []);
 
-  if (!isVisible) return null;
+  // kyh.io Local Cursor-Attached Live Typing Bubble
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        setChatText('');
+        window.clearTimeout(chatTimerRef.current);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        setChatText((prev) => prev.slice(0, -1));
+      } else if (e.key.length === 1 && !/^\s$/.test(e.key) || (e.key === ' ' && chatPosRef.current?.dataset.hasText === '1')) {
+        if (e.key === ' ') e.preventDefault();
+        setChatText((prev) => (prev + e.key).slice(-42));
+      } else {
+        return;
+      }
+
+      window.clearTimeout(chatTimerRef.current);
+      chatTimerRef.current = window.setTimeout(() => setChatText(''), 3600);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.clearTimeout(chatTimerRef.current);
+    };
+  }, [enabled]);
+
+  // Main requestAnimationFrame Steering, Verlet Scarf, Ghost Wave & Confetti Burst Loop
+  useEffect(() => {
+    if (!enabled) return;
+
+    const showBubble = (text, duration = 1500) => {
+      setBubble({ text, key: performance.now() });
+      window.clearTimeout(bubbleTimerRef.current);
+      bubbleTimerRef.current = window.setTimeout(() => setBubble(null), duration);
+    };
+
+    const spawnBurst = (x, y, count = 16) => {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const spd = 95 + Math.random() * 190;
+        particlesRef.current.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 12,
+          size: 3 + Math.random() * 4.5,
+          isSequin: i % 3 === 0,
+          color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+          life: 0,
+          maxLife: 0.55 + Math.random() * 0.35,
+        });
+      }
+    };
+
+    // Physics state (100% mutable ref-local, zero React re-renders)
+    const st = {
+      hasPointer: false,
+      mx: window.innerWidth * 0.5,
+      my: window.innerHeight * 0.5,
+      prevMx: window.innerWidth * 0.5,
+      prevMy: window.innerHeight * 0.5,
+      mouseSpeed: 0,
+      backX: -1,
+      backY: 0,
+      x: window.innerWidth * 0.5 - 70,
+      y: window.innerHeight * 0.5 + 48,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      gait: 0,
+      phase: 'walk', // walk | slide | jump | flap | doze
+      phaseTimer: 0,
+      fastTimer: 0,
+      farTimer: 0,
+      petTimer: 0,
+      idleTimer: 0,
+      jumpLift: 0,
+      blinkTimer: 2.5,
+      isBlinking: false,
+      slidePitch: 0,
+    };
+
+    const tail1 = createVerletChain(6, 7.5, st.x, st.y);
+    const tail2 = createVerletChain(5, 6.5, st.x, st.y);
+
+    const onPointerMove = (e) => {
+      if (!st.hasPointer) {
+        st.hasPointer = true;
+        st.x = e.clientX - 64;
+        st.y = e.clientY + 42;
+        for (let i = 0; i < tail1.length; i++) {
+          tail1[i].x = tail1[i].ox = st.x - i * 7;
+          tail1[i].y = tail1[i].oy = st.y - 16;
+        }
+        for (let i = 0; i < tail2.length; i++) {
+          tail2[i].x = tail2[i].ox = st.x - i * 6;
+          tail2[i].y = tail2[i].oy = st.y - 14;
+        }
+      }
+      st.mx = e.clientX;
+      st.my = e.clientY;
+      st.idleTimer = 0;
+      if (st.phase === 'doze') {
+        st.phase = 'walk';
+      }
+      if (chatPosRef.current) {
+        chatPosRef.current.style.transform = `translate3d(${(e.clientX + 10).toFixed(1)}px, ${(e.clientY + 14).toFixed(1)}px, 0)`;
+      }
+    };
+
+    const onPointerDown = (e) => {
+      st.mx = e.clientX;
+      st.my = e.clientY;
+      st.idleTimer = 0;
+
+      // Subtle kyh.io candy-gold sparkle confetti burst on click
+      spawnBurst(e.clientX, e.clientY, 14);
+
+      if (companionModeRef.current === 'off' || !st.hasPointer) return;
+
+      // Check if user poked the companion directly
+      const hitX = Math.abs(e.clientX - st.x) < 28;
+      const hitY = e.clientY >= st.y - 54 && e.clientY <= st.y + 12;
+      if (hitX && hitY) {
+        st.phase = 'flap';
+        st.phaseTimer = 0.95;
+        showBubble(POKE_QUIPS[Math.floor(Math.random() * POKE_QUIPS.length)], 1400);
+        spawnBurst(st.x, st.y - 24, 24);
+      } else if (st.phase !== 'slide') {
+        st.phase = 'jump';
+        st.phaseTimer = 0.65;
+        if (Math.random() < 0.55) {
+          showBubble(JUMP_QUIPS[Math.floor(Math.random() * JUMP_QUIPS.length)], 950);
+        }
+      }
+    };
+
+    const resizeCanvas = () => {
+      const c = burstCanvasRef.current;
+      if (!c) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = Math.floor(window.innerWidth * dpr);
+      c.height = Math.floor(window.innerHeight * dpr);
+      c.style.width = `${window.innerWidth}px`;
+      c.style.height = `${window.innerHeight}px`;
+      const ctx = c.getContext('2d');
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resizeCanvas();
+
+    window.addEventListener('pointermove', onPointerMove, { capture: true, passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now) => {
+      const dt = Math.min(0.04, (now - lastTs) / 1000);
+      lastTs = now;
+
+      // 1. Update & Draw kyh.io Cursor Confetti/Sequin Burst Canvas
+      const burstCanvas = burstCanvasRef.current;
+      const particles = particlesRef.current;
+      if (burstCanvas) {
+        const ctx = burstCanvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+              particles.splice(i, 1);
+              continue;
+            }
+            p.vy += 420 * dt;
+            p.vx *= 0.97;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.rot += p.vrot * dt;
+
+            const alpha = Math.max(0, 1 - p.life / p.maxLife);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            if (p.isSequin) {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(-p.size * 0.5, -p.size * 0.3, p.size, p.size * 0.6);
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      // 2. Companion Kinematics (exact kyh.io steering + belly slide + Verlet scarf)
+      const mode = companionModeRef.current;
+      if (companionGroupRef.current) {
+        if (!st.hasPointer || mode === 'off') {
+          companionGroupRef.current.style.opacity = '0';
+          if (bubblePosRef.current) bubblePosRef.current.style.opacity = '0';
+        } else {
+          companionGroupRef.current.style.opacity = '1';
+
+          // Instantaneous cursor velocity & trailing `back` vector
+          const mdx = st.mx - st.prevMx;
+          const mdy = st.my - st.prevMy;
+          const mDist = Math.hypot(mdx, mdy);
+          st.mouseSpeed = st.mouseSpeed * 0.72 + (mDist / Math.max(dt, 0.008)) * 0.28;
+          st.prevMx = st.mx;
+          st.prevMy = st.my;
+
+          if (mDist > 1.5) {
+            const inv = 1 / mDist;
+            const turn = Math.min(1, mDist / 80);
+            st.backX += (-mdx * inv - st.backX) * turn;
+            st.backY += (-mdy * inv - st.backY) * turn;
+            const bl = Math.hypot(st.backX, st.backY) || 1;
+            st.backX /= bl;
+            st.backY /= bl;
+          }
+
+          // Target anchor behind & below cursor (kyh.io: behind 64px, below 42.5px)
+          const targetX = st.mx + st.backX * 64;
+          const targetY = st.my + 42.5 + st.backY * 14;
+          const dx = targetX - st.x;
+          const dy = targetY - st.y;
+          const dist = Math.hypot(dx, dy);
+
+          // Petting detection (cursor gently hovering over creature)
+          const nearCreature =
+            Math.abs(st.mx - st.x) < 26 && st.my >= st.y - 54 && st.my <= st.y + 8 && st.mouseSpeed < 120;
+
+          if (nearCreature) {
+            st.petTimer += dt;
+            if (st.petTimer > 0.55 && st.phase !== 'flap') {
+              st.phase = 'flap';
+              st.phaseTimer = 1.05;
+              st.petTimer = 0;
+              showBubble(PET_QUIPS[Math.floor(Math.random() * PET_QUIPS.length)], 1300);
+            }
+          } else {
+            st.petTimer = Math.max(0, st.petTimer - dt * 2);
+          }
+
+          // Idle doze timer
+          if (mDist < 0.8) {
+            st.idleTimer += dt;
+            if (st.idleTimer > 22 && st.phase === 'walk' && dist < 35) {
+              st.phase = 'doze';
+              showBubble('z z z', 2400);
+            }
+          }
+
+          // Fast-mouse belly-slide trigger (exact kyh.io thresholds!)
+          if (st.mouseSpeed > 180 && dist > 42) st.fastTimer += dt;
+          else st.fastTimer = Math.max(0, st.fastTimer - dt * 2);
+
+          if (dist > 135) st.farTimer += dt;
+          else st.farTimer = Math.max(0, st.farTimer - dt * 2);
+
+          if (st.phase === 'walk' && (st.fastTimer > 0.18 || st.farTimer > 0.28)) {
+            st.phase = 'slide';
+            st.fastTimer = 0;
+            st.farTimer = 0;
+            showBubble(SLIDE_QUIPS[Math.floor(Math.random() * SLIDE_QUIPS.length)], 1450);
+          }
+
+          // Timed phases (jump / flap)
+          if (st.phase === 'jump' || st.phase === 'flap') {
+            st.phaseTimer -= dt;
+            if (st.phase === 'jump') {
+              const p = Math.max(0, Math.min(1, 1 - st.phaseTimer / 0.65));
+              st.jumpLift = Math.sin(p * Math.PI) * 16;
+            }
+            if (st.phaseTimer <= 0) {
+              st.phase = 'walk';
+              st.jumpLift = 0;
+            }
+          } else {
+            st.jumpLift = 0;
+          }
+
+          // Steering acceleration & speed caps
+          const isSlide = st.phase === 'slide';
+          const topSpeed = isSlide ? 440 : mode === 'ghost' ? 165 : 105;
+          const accel = isSlide ? 920 : 410;
+
+          if (!nearCreature && dist > 8 && st.phase !== 'doze') {
+            const desiredSpd = Math.min(topSpeed, dist * (isSlide ? 4.8 : 2.3));
+            const desiredVx = (dx / dist) * desiredSpd;
+            const desiredVy = (dy / dist) * desiredSpd;
+            const ax = desiredVx - st.vx;
+            const ay = desiredVy - st.vy;
+            const al = Math.hypot(ax, ay) || 1;
+            const maxDeltaV = accel * dt;
+            const scale = al > maxDeltaV ? maxDeltaV / al : 1;
+            st.vx += ax * scale;
+            st.vy += ay * scale;
+          } else {
+            st.vx *= Math.exp(-9 * dt);
+            st.vy *= Math.exp(-9 * dt);
+          }
+
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
+
+          // Exit belly slide cleanly when caught up
+          const spd = Math.hypot(st.vx, st.vy);
+          if (isSlide && st.mouseSpeed < 60 && dist < 85 && spd < 150) {
+            st.phase = 'walk';
+          }
+
+          // Facing direction
+          if (Math.abs(st.vx) > 10) {
+            st.facing = st.vx >= 0 ? 1 : -1;
+          } else if (Math.abs(st.mx - st.x) > 12) {
+            st.facing = st.mx >= st.x ? 1 : -1;
+          }
+
+          // Gait & slide pitch interpolation
+          if (spd > 6 && !isSlide) {
+            st.gait += dt * Math.min(13, 4 + spd * 0.085);
+          }
+          const targetPitch = isSlide ? 56 : Math.sin(st.gait) * Math.min(8, spd * 0.08);
+          st.slidePitch += (targetPitch - st.slidePitch) * Math.min(1, dt * 11);
+
+          // Occasional natural blink
+          st.blinkTimer -= dt;
+          if (st.blinkTimer <= 0) {
+            st.isBlinking = !st.isBlinking;
+            st.blinkTimer = st.isBlinking ? 0.13 : 2.2 + Math.random() * 3.4;
+          }
+
+          // Apply transforms directly to SVG DOM nodes
+          const bobY =
+            mode === 'ghost'
+              ? Math.sin(now * 0.0045) * 5.5 - st.jumpLift
+              : (isSlide ? 6 : -Math.abs(Math.sin(st.gait)) * Math.min(4, spd * 0.04)) - st.jumpLift;
+
+          companionGroupRef.current.setAttribute(
+            'transform',
+            `translate(${st.x.toFixed(1)}, ${(st.y + bobY).toFixed(1)})`
+          );
+
+          if (bodyGroupRef.current) {
+            const lean = mode === 'ghost' ? Math.max(-16, Math.min(16, st.vx * 0.07)) : st.slidePitch;
+            bodyGroupRef.current.setAttribute(
+              'transform',
+              `scale(${st.facing}, 1) rotate(${lean.toFixed(1)}, 0, -18)`
+            );
+          }
+
+          // Penguin-specific limbs + Verlet scarf
+          if (mode === 'penguin') {
+            const footAmp = isSlide ? 0 : Math.min(5.5, spd * 0.06);
+            if (leftFootRef.current) {
+              leftFootRef.current.setAttribute(
+                'transform',
+                `translate(${(Math.sin(st.gait) * footAmp).toFixed(1)}, ${(Math.max(0, -Math.cos(st.gait)) * 2.5).toFixed(1)})`
+              );
+            }
+            if (rightFootRef.current) {
+              rightFootRef.current.setAttribute(
+                'transform',
+                `translate(${(-Math.sin(st.gait) * footAmp).toFixed(1)}, ${(Math.max(0, Math.cos(st.gait)) * 2.5).toFixed(1)})`
+              );
+            }
+
+            const flapDeg =
+              st.phase === 'flap'
+                ? Math.sin(now * 0.036) * 42 - 28
+                : isSlide
+                  ? -48
+                  : Math.sin(st.gait) * Math.min(16, spd * 0.14);
+            if (leftWingRef.current) {
+              leftWingRef.current.setAttribute('transform', `rotate(${(-flapDeg).toFixed(1)}, -11, -22)`);
+            }
+            if (rightWingRef.current) {
+              rightWingRef.current.setAttribute('transform', `rotate(${flapDeg.toFixed(1)}, 11, -22)`);
+            }
+
+            // Verlet-integrated 2-tail Candy-Gold & Candy-Strawberry scarf in world coordinates!
+            const neckX = st.x - st.facing * (isSlide ? 4 : 3);
+            const neckY = st.y + bobY - (isSlide ? 20 : 27);
+            stepVerletChain(tail1, neckX, neckY, 6.8, dt, isSlide ? 60 : 260, 0.035);
+            stepVerletChain(tail2, neckX - st.facing * 2, neckY + 2, 5.6, dt, isSlide ? 90 : 300, 0.045);
+
+            if (scarfTail1Ref.current) scarfTail1Ref.current.setAttribute('d', chainToPath(tail1));
+            if (scarfTail2Ref.current) scarfTail2Ref.current.setAttribute('d', chainToPath(tail2));
+          } else if (mode === 'ghost' && ghostTailRef.current) {
+            // Flowing ghost hem wave
+            const w = Math.sin(now * 0.008) * 3.5;
+            const w2 = Math.cos(now * 0.009) * 3.5;
+            ghostTailRef.current.setAttribute(
+              'd',
+              `M -16 -10 C -16 -36, -12 -46, 0 -46 C 12 -46, 16 -36, 16 -10 Q ${(11 + w * 0.4).toFixed(1)} ${(1 + w2 * 0.4).toFixed(1)}, 6 -3 Q 0 ${(3 - w * 0.5).toFixed(1)}, -5 -3 Q ${(-11 + w2 * 0.4).toFixed(1)} ${(1 + w * 0.4).toFixed(1)}, -16 -10 Z`
+            );
+          }
+
+          // Eyes tracking cursor smoothly
+          if (pupilsRef.current) {
+            const edx = st.mx - st.x;
+            const edy = st.my - (st.y - 34);
+            const ed = Math.hypot(edx, edy) || 1;
+            const px = (edx / ed) * 1.9 * st.facing;
+            const py = (edy / ed) * 1.6;
+            pupilsRef.current.setAttribute('transform', `translate(${px.toFixed(2)}, ${py.toFixed(2)})`);
+          }
+          if (eyelidsRef.current) {
+            eyelidsRef.current.style.opacity = st.isBlinking || st.phase === 'doze' ? '1' : '0';
+          }
+
+          // Position companion speech bubble directly overhead
+          if (bubblePosRef.current) {
+            bubblePosRef.current.style.opacity = '1';
+            bubblePosRef.current.style.transform = `translate3d(${st.x.toFixed(1)}px, ${(st.y + bobY - 58).toFixed(1)}px, 0)`;
+          }
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove, { capture: true });
+      window.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      window.removeEventListener('resize', resizeCanvas);
+      window.clearTimeout(bubbleTimerRef.current);
+    };
+  }, [enabled]);
+
+  if (!enabled) return null;
 
   return (
     <>
-      {/* Inner Solar Core Dot */}
-      <motion.div
-        className="fixed top-0 left-0 w-3 h-3 rounded-full pointer-events-none z-[100] bg-gradient-to-br from-cosmic-amber to-cosmic-orange shadow-[0_0_12px_rgba(255,107,26,0.9)]"
-        animate={{
-          x: mousePosition.x - 6,
-          y: mousePosition.y - 6,
-          scale: isHovering ? 1.8 : 1,
-        }}
-        transition={{ type: 'spring', stiffness: 600, damping: 30, mass: 0.4 }}
+      {/* kyh.io Cursor-Origin Candy Confetti / Sequin Burst Canvas */}
+      <canvas
+        ref={burstCanvasRef}
+        className="pointer-events-none fixed inset-0 z-[58]"
+        aria-hidden="true"
       />
-      {/* Outer Orbital Ring */}
-      <motion.div
-        className="fixed top-0 left-0 w-9 h-9 border border-cosmic-orange/70 rounded-full pointer-events-none z-[99] shadow-[0_0_16px_rgba(255,107,26,0.35)]"
-        animate={{
-          x: mousePosition.x - 18,
-          y: mousePosition.y - 18,
-          scale: isHovering ? 1.65 : 1,
-          borderColor: isHovering ? 'rgba(255, 184, 77, 0.95)' : 'rgba(255, 107, 26, 0.65)',
-        }}
-        transition={{ type: 'spring', stiffness: 260, damping: 22, mass: 0.7 }}
-      />
+
+      {/* kyh.io ThemeFollower Physics SVG Companion Overlay */}
+      <svg
+        className="pointer-events-none fixed inset-0 z-[55] w-full h-full overflow-hidden"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="kyhPenguinBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1D1830" />
+            <stop offset="100%" stopColor="#0C0918" />
+          </linearGradient>
+          <linearGradient id="kyhGhostFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFF9F2" stopOpacity="0.96" />
+            <stop offset="65%" stopColor="#E6DCFF" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#9B87FF" stopOpacity="0.62" />
+          </linearGradient>
+          <filter id="kyhSoftGlow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#FFD24C" floodOpacity="0.28" />
+          </filter>
+        </defs>
+
+        {/* Verlet-physics 2-tail Candy-Gold & Candy-Strawberry Scarf (world coordinates) */}
+        {companionMode === 'penguin' && (
+          <g>
+            <path
+              ref={scarfTail2Ref}
+              fill="none"
+              stroke="#FF5C8D"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+            />
+            <path
+              ref={scarfTail1Ref}
+              fill="none"
+              stroke="#FFD24C"
+              strokeWidth="5.2"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
+
+        {/* Companion Root Transform */}
+        <g ref={companionGroupRef} style={{ opacity: 0 }} filter="url(#kyhSoftGlow)">
+          {companionMode === 'penguin' && (
+            <g ref={bodyGroupRef}>
+              {/* Ground Shadow */}
+              <ellipse cx="0" cy="2" rx="14" ry="4" fill="rgba(0,0,0,0.45)" />
+
+              {/* Left & Right Candy-Tangerine Webbed Feet */}
+              <g ref={leftFootRef}>
+                <ellipse cx="-6" cy="0" rx="5.5" ry="2.6" fill="#FF8C42" />
+              </g>
+              <g ref={rightFootRef}>
+                <ellipse cx="6" cy="0" rx="5.5" ry="2.6" fill="#FF8C42" />
+              </g>
+
+              {/* Left Flipper */}
+              <g ref={leftWingRef}>
+                <ellipse cx="-13" cy="-19" rx="4.2" ry="11" transform="rotate(14, -13, -19)" fill="#181228" stroke="#FFD24C" strokeOpacity="0.3" strokeWidth="0.8" />
+              </g>
+
+              {/* Torso & Head Silhouette */}
+              <ellipse cx="0" cy="-20" rx="14.5" ry="19" fill="url(#kyhPenguinBody)" stroke="rgba(255,210,76,0.35)" strokeWidth="1" />
+              {/* Warm Pearl Belly */}
+              <ellipse cx="1.8" cy="-17" rx="9.5" ry="13.5" fill="#FFF8EE" />
+              {/* Head */}
+              <circle cx="0" cy="-35" r="11.5" fill="url(#kyhPenguinBody)" stroke="rgba(255,210,76,0.3)" strokeWidth="0.9" />
+              {/* Cheek Patch */}
+              <ellipse cx="3.5" cy="-33.5" rx="7.2" ry="6.2" fill="#FFF8EE" opacity="0.96" />
+
+              {/* Right Flipper */}
+              <g ref={rightWingRef}>
+                <ellipse cx="11.5" cy="-19" rx="4" ry="10.5" transform="rotate(-14, 11.5, -19)" fill="#181228" stroke="#FFD24C" strokeOpacity="0.35" strokeWidth="0.8" />
+              </g>
+
+              {/* Candy-Gold Scarf Collar */}
+              <rect x="-11" y="-28.5" width="22" height="5.4" rx="2.7" fill="#FFD24C" />
+              <rect x="-4" y="-28.5" width="5" height="5.4" rx="1" fill="#FF5C8D" />
+
+              {/* Eyes + Tracking Pupils + Blink Lids */}
+              <circle cx="1.5" cy="-35.5" r="2.6" fill="#FFFFFF" />
+              <circle cx="7.4" cy="-35.5" r="2.4" fill="#FFFFFF" />
+              <g ref={pupilsRef}>
+                <circle cx="2" cy="-35.5" r="1.45" fill="#0B0714" />
+                <circle cx="7.8" cy="-35.5" r="1.35" fill="#0B0714" />
+                <circle cx="2.5" cy="-36.2" r="0.55" fill="#FFFFFF" />
+                <circle cx="8.2" cy="-36.2" r="0.5" fill="#FFFFFF" />
+              </g>
+              <g ref={eyelidsRef} style={{ opacity: 0 }}>
+                <line x1="-0.8" y1="-35.5" x2="3.8" y2="-35.5" stroke="#151026" strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="5.2" y1="-35.5" x2="9.6" y2="-35.5" stroke="#151026" strokeWidth="1.8" strokeLinecap="round" />
+              </g>
+
+              {/* Candy-Gold Rosy Cheek & Beak */}
+              <ellipse cx="-1.5" cy="-32.5" rx="2.1" ry="1.2" fill="#FF5C8D" opacity="0.65" />
+              <path d="M 8.5 -34.2 L 15.2 -32.2 L 8.5 -30.2 Z" fill="#FFD24C" stroke="#FF8C42" strokeWidth="0.7" />
+            </g>
+          )}
+
+          {companionMode === 'ghost' && (
+            <g ref={bodyGroupRef}>
+              <path
+                ref={ghostTailRef}
+                d="M -16 -10 C -16 -36, -12 -46, 0 -46 C 12 -46, 16 -36, 16 -10 Q 11 1, 6 -3 Q 0 3, -5 -3 Q -11 1, -16 -10 Z"
+                fill="url(#kyhGhostFill)"
+                stroke="#FFD24C"
+                strokeOpacity="0.55"
+                strokeWidth="1.2"
+              />
+              {/* Ghost Eyes */}
+              <circle cx="-4" cy="-31" r="2.7" fill="#120C22" />
+              <circle cx="5.5" cy="-31" r="2.7" fill="#120C22" />
+              <g ref={pupilsRef}>
+                <circle cx="-3.3" cy="-31.5" r="1.05" fill="#FFD24C" />
+                <circle cx="6.2" cy="-31.5" r="1.05" fill="#FFD24C" />
+              </g>
+              <g ref={eyelidsRef} style={{ opacity: 0 }}>
+                <line x1="-6.8" y1="-31" x2="-1.2" y2="-31" stroke="#120C22" strokeWidth="2" strokeLinecap="round" />
+                <line x1="2.7" y1="-31" x2="8.3" y2="-31" stroke="#120C22" strokeWidth="2" strokeLinecap="round" />
+              </g>
+              {/* Rosy Candy Blush */}
+              <ellipse cx="-8.5" cy="-27" rx="2.4" ry="1.3" fill="#FF5C8D" opacity="0.6" />
+              <ellipse cx="9.8" cy="-27" rx="2.4" ry="1.3" fill="#FF5C8D" opacity="0.6" />
+            </g>
+          )}
+        </g>
+      </svg>
+
+      {/* Companion Speech Bubble (kyh.io exact rounded pill with spring pop) */}
+      <div
+        ref={bubblePosRef}
+        className="pointer-events-none fixed top-0 left-0 z-[56]"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        {bubble && companionMode !== 'off' && (
+          <div
+            key={bubble.key}
+            className="kyh-speech-bubble whitespace-nowrap rounded-full border-[1.5px] border-candy-gold/75 bg-[#120C20]/92 px-2.5 py-1 text-[11px] font-mono font-semibold text-candy-goldLight shadow-[0_6px_20px_rgba(0,0,0,0.55)]"
+          >
+            {bubble.text}
+          </div>
+        )}
+      </div>
+
+      {/* kyh.io Local Cursor-Attached Live Typing Bubble */}
+      <div
+        ref={chatPosRef}
+        data-has-text={chatText ? '1' : '0'}
+        className="pointer-events-none fixed top-0 left-0 z-[57]"
+        aria-hidden="true"
+      >
+        {chatText && (
+          <div
+            className="block w-max max-w-60 rounded-xl rounded-tl-sm px-2.5 py-1 text-xs leading-snug font-semibold break-words text-[#090612] shadow-[0_8px_24px_rgba(255,210,76,0.38)]"
+            style={{ background: 'linear-gradient(180deg, #FFF3AE 0%, #FFD24C 60%, #FF9B42 100%)' }}
+          >
+            <span>{chatText}</span>
+            <span className="kyh-caret ml-0.5 inline-block h-3 w-[1.5px] align-middle bg-[#090612]" />
+          </div>
+        )}
+      </div>
     </>
   );
 };

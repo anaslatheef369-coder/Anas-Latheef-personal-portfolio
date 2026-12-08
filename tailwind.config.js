@@ -7,42 +7,63 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "#05040A", // Deep warm cosmic obsidian
-        surface: "rgba(18, 12, 24, 0.62)", // Smoked obsidian glass
-        border: "rgba(255, 122, 47, 0.2)", // Warm solar-tinted glass border
+        canvas: "#07050E", // Deep cosmic blackberry obsidian
+        surface: "rgba(18, 12, 28, 0.72)", // Smoked plum-obsidian glass
+        border: "rgba(255, 210, 76, 0.24)", // Candy golden rim
         primary: {
-          DEFAULT: "#FF6B1A", // Vibrant Solar Orange
-          light: "#FF9B42", // Luminous Tangerine
-          gold: "#FFB84D", // Warm Amber Gold
-          gradient: "#FF3358", // Solar Crimson Coral
+          DEFAULT: "#FFD24C", // Signature Candy Golden
+          light: "#FFF0A6", // Spun Sugar Gold
+          gold: "#FFD24C", // Candy Golden
+          amber: "#FFB347", // Candy Butterscotch
+          gradient: "#FF5C8D", // Candy Strawberry Rose
         },
+        candy: {
+          gold: "#FFD24C", // Signature Candy Golden
+          goldLight: "#FFF0A6",
+          goldDeep: "#F5A623",
+          tangerine: "#FF8C42", // Candy Tangerine (from solar orange)
+          strawberry: "#FF5C8D", // Candy Strawberry (from solar coral)
+          mint: "#38F2D6", // Candy Mint (from cosmic teal)
+          sky: "#57B8FF", // Candy Cotton-Sky (from Earth blue)
+          grape: "#9B87FF", // Candy Grape-Periwinkle (from cosmic violet / Neptune)
+          peach: "#FFAB73", // Candy Peach (Jupiter)
+        },
+        // Keep cosmic aliases mapped directly to respective candy colors for compatibility
         cosmic: {
-          orange: "#FF6B1A",
-          amber: "#FFB84D",
-          coral: "#FF3D5A",
-          teal: "#18E0D1",
-          violet: "#6E3AFF",
+          gold: "#FFD24C",
+          orange: "#FF8C42",
+          amber: "#FFD24C",
+          coral: "#FF5C8D",
+          teal: "#38F2D6",
+          violet: "#9B87FF",
+          sky: "#57B8FF",
         },
         status: {
-          green: "#18E0D1", // Complementary cosmic teal
-          red: "#FF6B1A", // Primary solar orange
+          green: "#38F2D6", // Candy Mint
+          red: "#FF5C8D", // Candy Strawberry
         },
         text: {
-          main: "#FFF8F3", // Warm crisp white
-          muted: "#B8A9C2", // Soft cosmic lavender-grey
-        }
+          main: "#FFF9F2", // Warm sugar-pearl white
+          muted: "#C8B8D8", // Soft candy-lavender muted
+        },
       },
       fontFamily: {
-        sans: ['"Inter"', 'sans-serif'],
-        display: ['"Outfit"', 'sans-serif'],
+        sans: ['"Manrope"', 'system-ui', 'sans-serif'],
+        display: ['"Manrope"', '"Outfit"', 'system-ui', 'sans-serif'],
+        atom: ['"Outfit"', '"Manrope"', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
-        'solar': '0 0 30px rgba(255, 107, 26, 0.35)',
-        'solar-lg': '0 0 60px rgba(255, 107, 26, 0.45)',
-        'amber': '0 0 25px rgba(255, 184, 77, 0.3)',
+        'candy-gold': '0 0 32px rgba(255, 210, 76, 0.38)',
+        'candy-gold-lg': '0 0 64px rgba(255, 210, 76, 0.45)',
+        'candy-berry': '0 0 30px rgba(255, 92, 141, 0.36)',
+        'candy-mint': '0 0 28px rgba(56, 242, 214, 0.34)',
+        'solar': '0 0 30px rgba(255, 210, 76, 0.35)',
+        'solar-lg': '0 0 60px rgba(255, 140, 66, 0.42)',
+        'amber': '0 0 25px rgba(255, 210, 76, 0.32)',
       },
       animation: {
-        'spin-slow': 'spin 24s linear infinite',
+        'spin-slow': 'spin 28s linear infinite',
         'pulse-glow': 'pulseGlow 4s ease-in-out infinite',
         'float-slow': 'floatSlow 6s ease-in-out infinite',
       },
@@ -53,10 +74,10 @@ export default {
         },
         floatSlow: {
           '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-10px)' },
+          '50%': { transform: 'translateY(-8px)' },
         },
       },
     },
   },
   plugins: [],
-}
+};

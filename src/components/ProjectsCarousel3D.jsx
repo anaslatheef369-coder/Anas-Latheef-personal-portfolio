@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, ExternalLink, Pause, Play, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowUpRight, Pause, Play } from 'lucide-react';
 
-export const ProjectsCarousel3D = ({ projects }) => {
+export const ProjectsCarousel3D = ({ projects, active = true }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [dragStartX, setDragStartX] = useState(null);
   const total = projects.length;
 
   const goNext = useCallback(() => {
@@ -16,203 +14,113 @@ export const ProjectsCarousel3D = ({ projects }) => {
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [total]);
 
-  // Smooth auto-play with pause on hover
   useEffect(() => {
-    if (isPaused) return;
-    const timer = setInterval(goNext, 4800);
-    return () => clearInterval(timer);
-  }, [isPaused, goNext]);
+    if (!active || isPaused) return;
+    const timer = window.setInterval(goNext, 5200);
+    return () => window.clearInterval(timer);
+  }, [active, isPaused, goNext]);
 
-  // Keyboard navigation when focused/viewing
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'ArrowRight') goNext();
-      if (e.key === 'ArrowLeft') goPrev();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev]);
-
-  const getOffset = (index) => {
-    let diff = index - activeIndex;
-    if (diff > total / 2) diff -= total;
-    if (diff < -total / 2) diff += total;
-    return diff;
-  };
-
-  const handlePointerDown = (e) => setDragStartX(e.clientX);
-  const handlePointerUp = (e) => {
-    if (dragStartX === null) return;
-    const delta = e.clientX - dragStartX;
-    if (delta > 50) goPrev();
-    else if (delta < -50) goNext();
-    setDragStartX(null);
-  };
+  const current = projects[activeIndex];
 
   return (
     <div
-      className="relative w-full select-none"
+      className="w-full max-w-[530px] select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
     >
-      {/* 3D Perspective Stage */}
-      <div
-        className="relative h-[440px] sm:h-[470px] w-full flex items-center justify-center overflow-visible"
-        style={{ perspective: '1400px' }}
-      >
-        {projects.map((proj, i) => {
-          const offset = getOffset(i);
-          const absOffset = Math.abs(offset);
-          const isActive = offset === 0;
-          const isVisible = absOffset <= 2;
+      {/* Sleek Editorial Showcase Frame (Candy Strawberry + Candy Gold) */}
+      <div className="relative overflow-hidden rounded-xl border border-candy-strawberry/40 bg-[#100A1B]/88 backdrop-blur-md shadow-[0_20px_60px_rgba(0,0,0,0.65),0_0_28px_rgba(255,92,141,0.16)]">
+        {/* Top Candy Energy Bar */}
+        <div className="h-[2px] w-full bg-gradient-to-r from-candy-strawberry via-candy-gold to-candy-tangerine" />
 
-          if (!isVisible) return null;
+        {/* Project Visual Preview */}
+        <div className="relative h-36 sm:h-44 w-full overflow-hidden bg-black/50 group">
+          <img
+            key={current.title}
+            src={current.img}
+            alt={current.title}
+            draggable={false}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#100A1B] via-[#100A1B]/25 to-transparent" />
 
-          const translateX = offset * 280;
-          const translateZ = isActive ? 70 : -150 * absOffset;
-          const rotateY = offset * -28;
-          const scale = isActive ? 1 : absOffset === 1 ? 0.84 : 0.68;
-          const opacity = isActive ? 1 : absOffset === 1 ? 0.62 : 0.25;
-          const zIndex = 30 - absOffset * 10;
-
-          return (
-            <motion.div
-              key={proj.title}
-              onClick={() => !isActive && setActiveIndex(i)}
-              animate={{
-                x: translateX,
-                z: translateZ,
-                rotateY,
-                scale,
-                opacity,
-              }}
-              transition={{
-                type: 'spring',
-                stiffness: 240,
-                damping: 26,
-                mass: 0.85,
-              }}
-              style={{
-                zIndex,
-                transformStyle: 'preserve-3d',
-              }}
-              className={`absolute w-[300px] sm:w-[410px] md:w-[460px] rounded-2xl overflow-hidden transition-shadow duration-500 ${
-                isActive
-                  ? 'cursor-default border border-cosmic-orange/70 shadow-[0_20px_70px_rgba(255,107,26,0.32),0_0_25px_rgba(255,184,77,0.2)]'
-                  : 'cursor-pointer border border-white/10 hover:border-cosmic-orange/40'
-              } bg-[#0F0A16]/90 backdrop-blur-xl`}
-            >
-              {/* Active Top Solar Energy Bar */}
-              {isActive && (
-                <div className="h-[2px] w-full bg-gradient-to-r from-cosmic-coral via-cosmic-orange to-cosmic-amber" />
-              )}
-
-              {/* Image Showcase */}
-              <div className="relative h-52 sm:h-60 w-full overflow-hidden bg-black/50 group">
-                <img
-                  src={proj.img}
-                  alt={proj.title}
-                  draggable={false}
-                  className={`w-full h-full object-cover transition-transform duration-700 ${
-                    isActive ? 'scale-100 group-hover:scale-105 filter contrast-110' : 'filter brightness-75 saturate-75'
-                  }`}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0F0A16] via-[#0F0A16]/25 to-transparent" />
-
-                {/* Floating System Index Pill */}
-                <div className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-cosmic-orange/40 text-[11px] font-mono font-bold text-cosmic-amber tracking-widest flex items-center gap-1.5">
-                  <Sparkles className="w-3 h-3 text-cosmic-orange" />
-                  SYS 0{i + 1}
-                </div>
-              </div>
-
-              {/* Card Body — exact original title, desc, and link */}
-              <div className="p-6 sm:p-7 flex flex-col justify-between min-h-[195px]">
-                <div>
-                  <h3
-                    className={`text-xl sm:text-2xl font-display font-bold mb-2.5 transition-colors ${
-                      isActive ? 'text-solar-gradient' : 'text-white/80'
-                    }`}
-                  >
-                    {proj.title}
-                  </h3>
-                  <p className="text-text-main/90 text-sm sm:text-base leading-relaxed mb-6">
-                    {proj.desc}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-white/10">
-                  <a
-                    href={proj.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cosmic-orange to-cosmic-coral text-white text-xs sm:text-sm font-display font-bold uppercase tracking-wider shadow-[0_0_20px_rgba(255,107,26,0.4)] hover:shadow-[0_0_30px_rgba(255,184,77,0.65)] hover:brightness-110 transition-all"
-                  >
-                    Launch System <ExternalLink className="h-4 w-4" />
-                  </a>
-                  <span className="text-xs font-mono text-cosmic-teal/80 uppercase tracking-widest">
-                    0{i + 1} / 0{total}
-                  </span>
-                </div>
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* Controls Bar: Arrows + Orbital Dot Pagination + Auto-play Toggle */}
-      <div className="mt-6 flex flex-col items-center gap-4 px-4">
-        <div className="flex items-center gap-4 sm:gap-6">
-          <button
-            onClick={goPrev}
-            aria-label="Previous project"
-            className="p-3 rounded-full bg-surface/90 border border-cosmic-orange/35 hover:border-cosmic-amber hover:bg-cosmic-orange/20 hover:shadow-solar text-white transition-all active:scale-95"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-
-          {/* Planet-Dot Indicators */}
-          <div className="flex items-center gap-2.5">
-            {projects.map((proj, idx) => {
-              const active = idx === activeIndex;
-              return (
-                <button
-                  key={proj.title}
-                  onClick={() => setActiveIndex(idx)}
-                  aria-label={`View ${proj.title}`}
-                  className="relative flex items-center justify-center p-1"
-                >
-                  <span
-                    className={`block rounded-full transition-all duration-300 ${
-                      active
-                        ? 'w-8 h-2.5 bg-gradient-to-r from-cosmic-amber via-cosmic-orange to-cosmic-coral shadow-[0_0_12px_rgba(255,107,26,0.9)]'
-                        : 'w-2.5 h-2.5 bg-white/25 hover:bg-cosmic-amber/70'
-                    }`}
-                  />
-                </button>
-              );
-            })}
+          {/* Floating System Counter Tag */}
+          <div className="absolute top-3 left-3 px-2.5 py-1 bg-[#090612]/80 border border-candy-strawberry/45 text-[10px] font-mono font-semibold text-candy-goldLight tracking-[0.2em] uppercase">
+            SYS 0{activeIndex + 1} / 0{total}
           </div>
 
-          <button
-            onClick={goNext}
-            aria-label="Next project"
-            className="p-3 rounded-full bg-surface/90 border border-cosmic-orange/35 hover:border-cosmic-amber hover:bg-cosmic-orange/20 hover:shadow-solar text-white transition-all active:scale-95"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
+          {/* Quick Preview Prev/Next Controls */}
+          <div className="absolute top-3 right-3 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous project"
+              className="p-1.5 bg-[#090612]/80 border border-white/15 hover:border-candy-gold text-white hover:text-candy-gold transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next project"
+              className="p-1.5 bg-[#090612]/80 border border-white/15 hover:border-candy-gold text-white hover:text-candy-gold transition-colors"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPaused((p) => !p)}
+              aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
+              className="p-1.5 bg-[#090612]/80 border border-white/15 hover:border-candy-strawberry text-text-muted hover:text-candy-strawberry transition-colors"
+            >
+              {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
 
-          <button
-            onClick={() => setIsPaused((p) => !p)}
-            aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
-            className="p-2.5 rounded-full bg-surface/70 border border-white/15 hover:border-cosmic-orange/50 text-text-muted hover:text-cosmic-amber transition-all"
-            title={isPaused ? 'Resume auto-orbit' : 'Pause auto-orbit'}
-          >
-            {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-          </button>
+        {/* Project Details */}
+        <div className="p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-lg sm:text-xl font-display font-semibold text-white tracking-tight">
+                {current.title}
+              </h3>
+              <p className="mt-1.5 text-xs sm:text-sm text-text-muted leading-relaxed">
+                {current.desc}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <a
+              href={current.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-candy-gold text-[#07050E] hover:bg-[#FFF9F2] text-[11px] font-mono font-bold uppercase tracking-[0.16em] transition-colors shadow-[0_0_20px_rgba(255,210,76,0.3)]"
+            >
+              Launch System <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+
+            {/* Clickable Project Pills */}
+            <div className="flex items-center gap-1.5">
+              {projects.map((proj, idx) => {
+                const isSel = idx === activeIndex;
+                return (
+                  <button
+                    key={proj.title}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    aria-label={`View ${proj.title}`}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      isSel
+                        ? 'w-7 bg-gradient-to-r from-candy-strawberry via-candy-gold to-candy-tangerine shadow-[0_0_10px_rgba(255,210,76,0.85)]'
+                        : 'w-2 bg-white/25 hover:bg-candy-strawberry/80'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>

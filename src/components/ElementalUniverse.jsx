@@ -1,460 +1,837 @@
 import React, { useRef, useMemo, useEffect } from 'react';
 import * as THREE from 'three';
-import { useFrame, useThree } from '@react-three/fiber';
-import { Points, PointMaterial, Float, Sparkles, OrbitControls } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import { Points, PointMaterial } from '@react-three/drei';
 
-// Fast deterministic 2D value noise + fBm for realistic planetary geography & clouds
-function hash2(x, y, seed) {
-  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
+// ============================================================================
+// GLSL 3D SIMPLEX NOISE + PHOTOREALISTIC PLANETARY & SOLAR SHADERS (0ms CPU!)
+// ============================================================================
+const GLSL_NOISE_3D = /* glsl */ `
+vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+
+float snoise(vec3 v){
+  const vec2  C = vec2(1.0/6.0, 1.0/3.0);
+  const vec4  D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i  = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod(i, 289.0);
+  vec4 p = permute(permute(permute(
+             i.z + vec4(0.0, i1.z, i2.z, 1.0))
+           + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+           + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 1.0/7.0;
+  vec3  ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
 }
 
-function smoothNoise(x, y, seed) {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-
-  const a = hash2(ix, iy, seed);
-  const b = hash2(ix + 1, iy, seed);
-  const c = hash2(ix, iy + 1, seed);
-  const d = hash2(ix + 1, iy + 1, seed);
-
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-}
-
-function fbm(x, y, seed, octaves = 5) {
-  let val = 0;
-  let amp = 0.5;
-  let freq = 1;
-  for (let i = 0; i < octaves; i++) {
-    val += amp * smoothNoise(x * freq, y * freq, seed + i * 17);
-    freq *= 2.02;
+float fbm(vec3 p) {
+  float value = 0.0;
+  float amp = 0.5;
+  float freq = 1.0;
+  for (int i = 0; i < 5; i++) {
+    value += amp * snoise(p * freq);
+    freq *= 2.04;
     amp *= 0.5;
   }
-  return val;
+  return value * 0.5 + 0.5;
 }
 
-function sphereFbm(u, v, scaleX, scaleY, seed, octaves = 5) {
-  const angle = u * Math.PI * 2;
-  const nx = Math.cos(angle) * scaleX + 10;
-  const ny = Math.sin(angle) * scaleX + 10;
-  return fbm(nx + v * 0.35, v * scaleY + ny * 0.5, seed, octaves);
-}
-
-function lerpColor(c1, c2, t) {
-  const cl = Math.max(0, Math.min(1, t));
-  return [
-    Math.round(c1[0] + (c2[0] - c1[0]) * cl),
-    Math.round(c1[1] + (c2[1] - c1[1]) * cl),
-    Math.round(c1[2] + (c2[2] - c1[2]) * cl),
-  ];
-}
-
-// Module-level texture cache so every planet texture is generated ONCE and shared
-const PLANET_MAP_CACHE = {};
-const RING_TEX_CACHE = {};
-
-function getRealPlanetMaps(planet) {
-  if (PLANET_MAP_CACHE[planet]) return PLANET_MAP_CACHE[planet];
-
-  const width = 512;
-  const height = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  const imgData = ctx.createImageData(width, height);
-  const data = imgData.data;
-
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = width;
-  bumpCanvas.height = height;
-  const bumpCtx = bumpCanvas.getContext('2d');
-  const bumpImg = bumpCtx.createImageData(width, height);
-  const bumpData = bumpImg.data;
-
-  const craters = [];
-  if (planet === 'mars' || planet === 'moon' || planet === 'mercury') {
-    const count = planet === 'mars' ? 35 : 65;
-    const seed = planet === 'mercury' ? 37 : 91;
-    for (let i = 0; i < count; i++) {
-      craters.push({
-        u: hash2(i, 1, seed),
-        v: 0.12 + hash2(i, 2, seed) * 0.76,
-        r: (planet === 'mars' ? 0.01 : 0.014) + hash2(i, 3, seed) * 0.04,
-      });
-    }
+float fbm4(vec3 p) {
+  float value = 0.0;
+  float amp = 0.5;
+  float freq = 1.0;
+  for (int i = 0; i < 4; i++) {
+    value += amp * snoise(p * freq);
+    freq *= 2.08;
+    amp *= 0.5;
   }
+  return value * 0.5 + 0.5;
+}
+`;
 
-  for (let y = 0; y < height; y++) {
-    const v = y / (height - 1);
-    const lat = Math.abs(v - 0.5) * 2;
+const COMMON_VERTEX = /* glsl */ `
+varying vec3 vObjPos;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+varying vec3 vViewDir;
 
-    for (let x = 0; x < width; x++) {
-      const u = x / width;
-      const idx = (y * width + x) * 4;
-      let rgb = [128, 128, 128];
-      let bumpVal = 128;
+void main() {
+  vObjPos = normalize(position);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+  vViewDir = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
 
-      if (planet === 'sun') {
-        const gran = sphereFbm(u, v, 7.5, 12.0, 11, 5);
-        const flare = sphereFbm(u, v, 2.8, 5.5, 29, 4);
-        const spot = sphereFbm(u, v, 3.2, 6.0, 73, 3);
-        const t = gran * 0.65 + flare * 0.35;
+// 1. PHOTOREALISTIC BOILING SUN SHADER (convection plasma + sunspots + limb darkening)
+const SUN_FRAGMENT = /* glsl */ `
+uniform float uTime;
+varying vec3 vObjPos;
+varying vec3 vWorldNormal;
+varying vec3 vViewDir;
+${GLSL_NOISE_3D}
 
-        if (spot < 0.27 && lat < 0.55) {
-          rgb = lerpColor([95, 22, 4], [215, 75, 10], spot / 0.27);
-        } else if (t < 0.45) {
-          rgb = lerpColor([204, 58, 6], [255, 118, 18], t / 0.45);
-        } else if (t < 0.72) {
-          rgb = lerpColor([255, 118, 18], [255, 198, 68], (t - 0.45) / 0.27);
-        } else {
-          rgb = lerpColor([255, 198, 68], [255, 246, 204], (t - 0.72) / 0.28);
-        }
-        bumpVal = Math.floor(t * 255);
-      } else if (planet === 'mercury') {
-        // Real Mercury: heavily cratered warm slate-grey silicate crust
-        const base = sphereFbm(u, v, 3.2, 6.0, 13, 4);
-        const fine = sphereFbm(u, v, 11.0, 18.0, 61, 3);
-        let h = base * 0.65 + fine * 0.35;
-        for (let c = 0; c < craters.length; c++) {
-          const cr = craters[c];
-          let du = Math.abs(u - cr.u);
-          if (du > 0.5) du = 1 - du;
-          const dv = v - cr.v;
-          const dist = Math.sqrt(du * du * 4 + dv * dv);
-          if (dist < cr.r) {
-            const norm = dist / cr.r;
-            h += norm > 0.76 ? 0.13 : -0.15 * (1 - norm);
-          }
-        }
-        rgb = lerpColor([96, 90, 84], [186, 178, 168], Math.max(0, Math.min(1, h)));
-        bumpVal = Math.max(0, Math.min(255, Math.round(h * 255)));
-      } else if (planet === 'venus') {
-        // Real Venus: thick swirling golden-cream sulfuric acid cloud deck
-        const swirl = (sphereFbm(u, v, 3.5, 11.0, 81, 5) - 0.5) * 0.12;
-        const bv = Math.max(0, Math.min(1, v + swirl));
-        const chev = Math.sin(bv * Math.PI * 8 + Math.cos(u * Math.PI * 2) * 1.4) * 0.5 + 0.5;
-        const clouds = sphereFbm(u, v, 5.5, 12.0, 99, 4);
-        const t = chev * 0.5 + clouds * 0.5;
-        rgb = lerpColor([188, 138, 72], [244, 218, 164], t);
-        bumpVal = 128 + Math.floor((t - 0.5) * 28);
-      } else if (planet === 'earth') {
-        const elev = sphereFbm(u, v, 2.6, 5.0, 42, 5);
-        const detail = sphereFbm(u, v, 8.0, 14.0, 88, 3);
-        const moisture = sphereFbm(u, v, 3.0, 6.0, 19, 4);
+void main() {
+  vec3 p = vObjPos * 3.8;
+  float t = uTime * 0.14;
 
-        const polarIce = lat + (detail - 0.5) * 0.14;
-        if (polarIce > 0.87) {
-          rgb = lerpColor([218, 232, 245], [248, 252, 255], (polarIce - 0.87) / 0.13);
-          bumpVal = 175;
-        } else if (elev < 0.505) {
-          const depth = elev / 0.505;
-          rgb =
-            depth < 0.72
-              ? lerpColor([8, 30, 84], [17, 74, 152], depth / 0.72)
-              : lerpColor([17, 74, 152], [32, 128, 186], (depth - 0.72) / 0.28);
-          bumpVal = 70;
-        } else {
-          const landH = (elev - 0.505) / 0.495;
-          if (landH > 0.62) {
-            rgb = lerpColor([118, 108, 96], [230, 235, 240], (landH - 0.62) / 0.38);
-            bumpVal = 215 + Math.floor(landH * 40);
-          } else if (moisture < 0.44 && lat < 0.55) {
-            rgb = lerpColor([184, 148, 98], [212, 182, 128], detail);
-            bumpVal = 148 + Math.floor(landH * 50);
-          } else {
-            rgb = lerpColor([31, 92, 46], [96, 134, 62], detail * 0.6 + landH * 0.4);
-            bumpVal = 152 + Math.floor(landH * 65);
-          }
-        }
-      } else if (planet === 'mars') {
-        const terrain = sphereFbm(u, v, 3.0, 5.5, 64, 5);
-        const dust = sphereFbm(u, v, 7.0, 12.0, 104, 4);
-        let h = terrain * 0.7 + dust * 0.3;
+  // Domain-warped convective boiling plasma
+  vec3 warp = vec3(
+    snoise(p + vec3(t, 0.0, t * 0.7)),
+    snoise(p + vec3(0.0, -t * 0.8, 4.2)),
+    snoise(p + vec3(7.1, t * 0.6, -t))
+  );
+  float gran = fbm(p * 1.45 + warp * 0.65);
+  float fine = fbm4(p * 4.2 - warp * 0.4 + vec3(t * 1.1));
+  float spotNoise = snoise(vObjPos * 2.9 + vec3(t * 0.15, 0.0, 0.0));
 
-        for (let c = 0; c < craters.length; c++) {
-          const cr = craters[c];
-          let du = Math.abs(u - cr.u);
-          if (du > 0.5) du = 1 - du;
-          const dv = v - cr.v;
-          const dist = Math.sqrt(du * du * 4 + dv * dv);
-          if (dist < cr.r) {
-            const norm = dist / cr.r;
-            h += norm > 0.78 ? 0.09 : -0.11 * (1 - norm);
-          }
-        }
+  float heat = clamp(gran * 0.68 + fine * 0.32, 0.0, 1.0);
 
-        const iceCap = lat + (dust - 0.5) * 0.08;
-        if (iceCap > 0.91) {
-          rgb = lerpColor([215, 200, 190], [244, 238, 232], (iceCap - 0.91) / 0.09);
-          bumpVal = 190;
-        } else if (h < 0.42) {
-          rgb = lerpColor([92, 34, 18], [146, 56, 26], h / 0.42);
-          bumpVal = Math.floor(h * 210);
-        } else if (h < 0.68) {
-          rgb = lerpColor([146, 56, 26], [206, 98, 48], (h - 0.42) / 0.26);
-          bumpVal = Math.floor(h * 235);
-        } else {
-          rgb = lerpColor([206, 98, 48], [228, 146, 88], Math.min(1, (h - 0.68) / 0.32));
-          bumpVal = Math.min(255, Math.floor(h * 255));
-        }
-      } else if (planet === 'jupiter') {
-        const swirl = (sphereFbm(u, v, 4.5, 18.0, 33, 5) - 0.5) * 0.065;
-        const bv = Math.max(0, Math.min(1, v + swirl));
-        const fine = sphereFbm(u, v, 10.0, 26.0, 77, 3);
+  // Candy-golden realistic solar palette (deep solar crimson-orange -> blazing candy gold -> incandescent white)
+  vec3 cUmbra = vec3(0.42, 0.08, 0.02);
+  vec3 cDeep  = vec3(0.86, 0.24, 0.03);
+  vec3 cMid   = vec3(1.00, 0.58, 0.10);
+  vec3 cGold  = vec3(1.00, 0.84, 0.30);
+  vec3 cHot   = vec3(1.00, 0.98, 0.86);
 
-        const bands = [
-          [148, 126, 108],
-          [198, 172, 144],
-          [156, 98, 62],
-          [232, 216, 194],
-          [176, 98, 56],
-          [238, 224, 202],
-          [166, 86, 48],
-          [226, 204, 176],
-          [184, 126, 86],
-          [214, 194, 168],
-          [142, 120, 102],
-        ];
-        const scaled = bv * (bands.length - 1);
-        const bi = Math.min(bands.length - 2, Math.floor(scaled));
-        const bf = scaled - bi;
-        rgb = lerpColor(bands[bi], bands[bi + 1], bf);
-        rgb = lerpColor(rgb, [242, 230, 212], (fine - 0.5) * 0.22);
+  vec3 col = mix(cDeep, cMid, smoothstep(0.18, 0.48, heat));
+  col = mix(col, cGold, smoothstep(0.45, 0.74, heat));
+  col = mix(col, cHot, smoothstep(0.72, 0.95, heat));
 
-        let du = u - 0.38;
-        if (du > 0.5) du -= 1;
-        if (du < -0.5) du += 1;
-        const dv = v - 0.64;
-        const spotDist = Math.sqrt((du / 0.075) ** 2 + (dv / 0.048) ** 2);
-        if (spotDist < 1.2) {
-          const blend = Math.max(0, 1 - spotDist / 1.2);
-          const vortex = Math.sin(spotDist * 9 + fine * 4) * 0.5 + 0.5;
-          const spotColor = lerpColor([188, 68, 38], [226, 118, 72], vortex);
-          rgb = lerpColor(rgb, spotColor, blend * 0.92);
-        }
-        bumpVal = 128 + Math.floor((fine - 0.5) * 30);
-      } else if (planet === 'saturn') {
-        const turb = (sphereFbm(u, v, 3.5, 16.0, 51, 4) - 0.5) * 0.032;
-        const bv = Math.max(0, Math.min(1, v + turb));
-        const bandWave =
-          Math.sin(bv * Math.PI * 13) * 0.35 +
-          Math.cos(bv * Math.PI * 25) * 0.2 +
-          Math.sin(bv * Math.PI * 5) * 0.45;
-        const t = (bandWave + 1) * 0.5;
+  // Sunspot clusters near equatorial belt
+  float eqMask = 1.0 - smoothstep(0.18, 0.62, abs(vObjPos.y));
+  float spot = smoothstep(-0.56, -0.78, spotNoise) * eqMask;
+  col = mix(col, cUmbra, spot * 0.85);
 
-        if (lat > 0.78) {
-          rgb = lerpColor([176, 154, 114], [116, 112, 98], (lat - 0.78) / 0.22);
-        } else if (t < 0.38) {
-          rgb = lerpColor([168, 134, 86], [208, 178, 124], t / 0.38);
-        } else if (t < 0.72) {
-          rgb = lerpColor([208, 178, 124], [234, 214, 168], (t - 0.38) / 0.34);
-        } else {
-          rgb = lerpColor([234, 214, 168], [244, 232, 198], (t - 0.72) / 0.28);
-        }
-        bumpVal = 128 + Math.floor((t - 0.5) * 20);
-      } else if (planet === 'uranus') {
-        // Real Uranus: smooth pale aquamarine-cyan methane haze with subtle polar brightening
-        const subtle = (sphereFbm(u, v, 2.5, 8.0, 141, 3) - 0.5) * 0.06;
-        const band = Math.sin((v + subtle) * Math.PI * 6) * 0.5 + 0.5;
-        rgb = lerpColor([110, 206, 222], [186, 240, 246], band * 0.5 + lat * 0.45);
-        bumpVal = 128;
-      } else if (planet === 'neptune') {
-        const turb = (sphereFbm(u, v, 3.8, 12.0, 121, 4) - 0.5) * 0.05;
-        const bv = Math.max(0, Math.min(1, v + turb));
-        const band = Math.sin(bv * Math.PI * 10) * 0.5 + 0.5;
-        const wisps = sphereFbm(u, v, 6.5, 22.0, 155, 4);
+  // Realistic astrophysical limb darkening + fiery corona rim
+  float ndv = clamp(dot(normalize(vWorldNormal), normalize(vViewDir)), 0.0, 1.0);
+  float limb = pow(ndv, 0.42);
+  float rim = pow(1.0 - ndv, 3.2);
+  col = col * (0.58 + 0.58 * limb) + vec3(1.0, 0.62, 0.18) * rim * 0.85;
 
-        rgb = lerpColor([22, 54, 156], [56, 116, 232], band * 0.65 + (1 - lat) * 0.35);
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
 
-        if (wisps > 0.67) {
-          const w = (wisps - 0.67) / 0.33;
-          rgb = lerpColor(rgb, [175, 225, 255], w * 0.72);
-        }
+// Volumetric Solar Corona Glow Halo Shader (soft rayed radial aura, zero hard edge)
+const CORONA_VERTEX = /* glsl */ `
+varying vec3 vNormalDir;
+varying vec3 vViewDir;
+varying vec3 vObjPos;
+void main() {
+  vObjPos = normalize(position);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vNormalDir = normalize(mat3(modelMatrix) * normal);
+  vViewDir = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
 
-        let du = u - 0.55;
-        if (du > 0.5) du -= 1;
-        if (du < -0.5) du += 1;
-        const dv = v - 0.58;
-        const darkDist = Math.sqrt((du / 0.065) ** 2 + (dv / 0.042) ** 2);
-        if (darkDist < 1.0) {
-          rgb = lerpColor(rgb, [12, 28, 96], (1 - darkDist) * 0.78);
-        }
-        bumpVal = 128 + Math.floor((wisps - 0.5) * 24);
-      } else if (planet === 'moon') {
-        const maria = sphereFbm(u, v, 2.5, 4.5, 17, 4);
-        const micro = sphereFbm(u, v, 10.0, 16.0, 49, 3);
-        let h = maria * 0.65 + micro * 0.35;
-        for (let c = 0; c < craters.length; c++) {
-          const cr = craters[c];
-          let du = Math.abs(u - cr.u);
-          if (du > 0.5) du = 1 - du;
-          const dv = v - cr.v;
-          const dist = Math.sqrt(du * du * 4 + dv * dv);
-          if (dist < cr.r) {
-            const norm = dist / cr.r;
-            h += norm > 0.76 ? 0.12 : -0.14 * (1 - norm);
-          }
-        }
-        const g = Math.max(68, Math.min(220, Math.round(90 + h * 125)));
-        rgb = [g, g - 2, g - 5];
-        bumpVal = g;
+const CORONA_FRAGMENT = /* glsl */ `
+uniform float uTime;
+uniform vec3 uColorInner;
+uniform vec3 uColorOuter;
+uniform float uIntensity;
+varying vec3 vNormalDir;
+varying vec3 vViewDir;
+varying vec3 vObjPos;
+${GLSL_NOISE_3D}
+
+void main() {
+  // On a BackSide sphere, abs(dot(N, V)) is 1.0 at center and smoothly 0.0 at outer rim -> zero hard bubble edge!
+  float ndv = clamp(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 0.0, 1.0);
+  float softGlow = pow(ndv, 3.6);
+  float flare = 0.80 + 0.30 * snoise(vObjPos * 4.2 + vec3(uTime * 0.25, -uTime * 0.18, uTime * 0.12));
+  vec3 col = mix(uColorOuter, uColorInner, pow(ndv, 1.4));
+  float alpha = clamp(softGlow * flare * uIntensity, 0.0, 0.92);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+// 2. UNIVERSAL PHOTOREALISTIC PLANET SHADER
+// uPlanetType: 0=Mercury, 1=Venus, 2=Earth, 3=Mars, 4=Jupiter, 5=Saturn, 6=Uranus, 7=Neptune, 8=Moon
+const PLANET_FRAGMENT = /* glsl */ `
+uniform int uPlanetType;
+uniform float uTime;
+uniform vec3 uLightPos;
+uniform int uPointLight; // 1 = illuminate from uLightPos (hero solar system), 0 = directional uLightPos
+uniform vec3 uAtmoColor;
+uniform float uAtmoStrength;
+
+varying vec3 vObjPos;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+varying vec3 vViewDir;
+${GLSL_NOISE_3D}
+
+void main() {
+  vec3 N = normalize(vWorldNormal);
+  vec3 V = normalize(vViewDir);
+  vec3 L = uPointLight == 1 ? normalize(uLightPos - vWorldPos) : normalize(uLightPos);
+
+  float rawDot = dot(N, L);
+  float diff = smoothstep(-0.14, 0.92, rawDot);
+  float nightMask = smoothstep(0.08, -0.26, rawDot);
+  float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
+  float lat = abs(vObjPos.y);
+
+  vec3 albedo = vec3(0.5);
+  float specPower = 18.0;
+  float specMask = 0.0;
+  float bumpGrad = 0.0;
+  vec3 emissiveNight = vec3(0.0);
+
+  if (uPlanetType == 0) {
+    // MERCURY — cratered warm silicate slate
+    float h = fbm(vObjPos * 3.8);
+    float craters = abs(snoise(vObjPos * 10.5));
+    float ridge = smoothstep(0.08, 0.22, craters);
+    float combined = clamp(h * 0.7 + ridge * 0.3, 0.0, 1.0);
+    albedo = mix(vec3(0.32, 0.30, 0.29), vec3(0.74, 0.70, 0.65), combined);
+    bumpGrad = (combined - 0.5) * 0.35;
+  } else if (uPlanetType == 1) {
+    // VENUS — thick swirling golden-cream sulfuric cloud chevrons
+    float swirl = snoise(vObjPos * 2.6 + vec3(uTime * 0.02, 0.0, 0.0)) * 0.22;
+    float bands = sin((vObjPos.y + swirl) * 14.0 + snoise(vObjPos * 4.5) * 1.4) * 0.5 + 0.5;
+    float clouds = fbm4(vObjPos * 3.4 + vec3(uTime * 0.015, 0.0, 0.0));
+    float t = mix(bands, clouds, 0.55);
+    albedo = mix(vec3(0.72, 0.50, 0.24), vec3(0.98, 0.87, 0.62), t);
+    specMask = 0.08;
+  } else if (uPlanetType == 2) {
+    // EARTH — deep bathymetric oceans + continents + deserts + snow peaks + polar ice + NIGHT CITY LIGHTS
+    float cont = fbm(vObjPos * 2.35 + vec3(1.4, -0.7, 2.2));
+    float detail = fbm4(vObjPos * 8.5 + vec3(-2.1, 3.3, 0.8));
+    float moisture = fbm4(vObjPos * 3.1 + vec3(5.2, 1.1, -3.4));
+    float iceLat = lat + (detail - 0.5) * 0.14;
+
+    if (iceLat > 0.855) {
+      // Polar ice sheets
+      albedo = mix(vec3(0.80, 0.90, 0.97), vec3(0.97, 0.99, 1.0), (iceLat - 0.855) / 0.145);
+      specMask = 0.18;
+    } else if (cont < 0.505) {
+      // Deep & coastal oceans with realistic sun specular glint
+      float depth = cont / 0.505;
+      albedo = mix(vec3(0.025, 0.10, 0.32), vec3(0.06, 0.28, 0.58), smoothstep(0.35, 0.92, depth));
+      albedo = mix(albedo, vec3(0.10, 0.52, 0.72), smoothstep(0.91, 1.0, depth));
+      specMask = 0.88;
+      specPower = 44.0;
+    } else {
+      // Landmasses: verdant forests, golden deserts, alpine rock & snow
+      float lh = (cont - 0.505) / 0.495;
+      vec3 forest = mix(vec3(0.09, 0.30, 0.14), vec3(0.28, 0.48, 0.20), detail);
+      vec3 desert = mix(vec3(0.68, 0.54, 0.34), vec3(0.84, 0.70, 0.48), detail);
+      vec3 land = mix(forest, desert, smoothstep(0.42, 0.62, moisture) * (1.0 - smoothstep(0.35, 0.72, lat)));
+      if (lh > 0.56) {
+        vec3 mtn = mix(vec3(0.40, 0.37, 0.34), vec3(0.92, 0.94, 0.97), smoothstep(0.56, 0.85, lh));
+        land = mix(land, mtn, smoothstep(0.56, 0.74, lh));
       }
+      albedo = land;
+      bumpGrad = lh * 0.42;
 
-      data[idx] = rgb[0];
-      data[idx + 1] = rgb[1];
-      data[idx + 2] = rgb[2];
-      data[idx + 3] = 255;
-
-      bumpData[idx] = bumpVal;
-      bumpData[idx + 1] = bumpVal;
-      bumpData[idx + 2] = bumpVal;
-      bumpData[idx + 3] = 255;
+      // Candy-gold city light clusters glowing on Earth's dark night hemisphere!
+      float urbanCluster = snoise(vObjPos * 16.0) * snoise(vObjPos * 34.0 + vec3(3.0));
+      float coastBias = smoothstep(0.45, 0.04, lh) * (1.0 - smoothstep(0.52, 0.75, lat));
+      float lights = smoothstep(0.19, 0.44, urbanCluster) * coastBias;
+      emissiveNight = vec3(1.0, 0.82, 0.34) * lights * nightMask * 1.45;
     }
-  }
+  } else if (uPlanetType == 3) {
+    // MARS — rusty iron-oxide plateaus, basalt basins, craters, polar ice caps
+    float h = fbm(vObjPos * 2.85 + vec3(2.1, 0.4, -1.7));
+    float dust = fbm4(vObjPos * 7.8);
+    float canyon = abs(snoise(vObjPos * 4.4 + vec3(0.0, 1.8, 0.0)));
+    float craterMask = smoothstep(0.10, 0.22, abs(snoise(vObjPos * 11.5)));
+    float elev = clamp(h * 0.72 + dust * 0.28 - (1.0 - canyon) * 0.14, 0.0, 1.0);
+    float iceCap = lat + (dust - 0.5) * 0.08;
 
-  ctx.putImageData(imgData, 0, 0);
-  bumpCtx.putImageData(bumpImg, 0, 0);
-
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = THREE.RepeatWrapping;
-  map.wrapT = THREE.ClampToEdgeWrapping;
-  map.needsUpdate = true;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = THREE.RepeatWrapping;
-  bumpMap.wrapT = THREE.ClampToEdgeWrapping;
-  bumpMap.needsUpdate = true;
-
-  let cloudMap = null;
-  if (planet === 'earth') {
-    const cloudCanvas = document.createElement('canvas');
-    cloudCanvas.width = width;
-    cloudCanvas.height = height;
-    const cCtx = cloudCanvas.getContext('2d');
-    const cImg = cCtx.createImageData(width, height);
-    const cData = cImg.data;
-
-    for (let y = 0; y < height; y++) {
-      const v = y / (height - 1);
-      for (let x = 0; x < width; x++) {
-        const u = x / width;
-        const idx = (y * width + x) * 4;
-        const n = sphereFbm(u, v, 4.2, 8.5, 203, 5);
-        const alpha = n > 0.53 ? Math.min(235, Math.round(((n - 0.53) / 0.34) * 235)) : 0;
-        cData[idx] = 250;
-        cData[idx + 1] = 252;
-        cData[idx + 2] = 255;
-        cData[idx + 3] = alpha;
-      }
+    if (iceCap > 0.90) {
+      albedo = mix(vec3(0.84, 0.78, 0.74), vec3(0.97, 0.95, 0.93), (iceCap - 0.90) / 0.10);
+    } else {
+      vec3 basalt = vec3(0.34, 0.12, 0.07);
+      vec3 rust   = vec3(0.76, 0.30, 0.14);
+      vec3 ochre  = vec3(0.92, 0.54, 0.30);
+      albedo = mix(basalt, rust, smoothstep(0.24, 0.58, elev));
+      albedo = mix(albedo, ochre, smoothstep(0.55, 0.88, elev));
+      albedo *= 0.86 + 0.18 * craterMask;
     }
-    cCtx.putImageData(cImg, 0, 0);
-    cloudMap = new THREE.CanvasTexture(cloudCanvas);
-    cloudMap.colorSpace = THREE.SRGBColorSpace;
-    cloudMap.wrapS = THREE.RepeatWrapping;
-    cloudMap.needsUpdate = true;
-  }
+    bumpGrad = (elev - 0.5) * 0.48;
+  } else if (uPlanetType == 4) {
+    // JUPITER — turbulent zonal jet streams + iconic Great Red Spot
+    float turb = snoise(vec3(vObjPos.x * 3.8 + uTime * 0.02, vObjPos.y * 12.0, vObjPos.z * 3.8)) * 0.085;
+    float y = vObjPos.y + turb;
+    float fine = fbm4(vec3(vObjPos.x * 7.5, y * 20.0, vObjPos.z * 7.5));
 
-  const result = { map, bumpMap, cloudMap };
-  PLANET_MAP_CACHE[planet] = result;
-  return result;
-}
+    float b1 = sin(y * 22.0) * 0.5 + 0.5;
+    float b2 = cos(y * 11.0 + 0.8) * 0.5 + 0.5;
+    float b3 = sin(y * 38.0 - 0.4) * 0.5 + 0.5;
 
-function getRealisticRingTexture(variant) {
-  if (RING_TEX_CACHE[variant]) return RING_TEX_CACHE[variant];
+    vec3 cream = vec3(0.94, 0.88, 0.78);
+    vec3 ochre = vec3(0.84, 0.58, 0.36);
+    vec3 sienna = vec3(0.62, 0.30, 0.17);
+    vec3 polar = vec3(0.52, 0.47, 0.44);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 32;
-  const ctx = canvas.getContext('2d');
+    albedo = mix(sienna, cream, b1);
+    albedo = mix(albedo, ochre, b2 * 0.55);
+    albedo = mix(albedo, cream, b3 * 0.25 * fine);
+    albedo = mix(albedo, polar, smoothstep(0.70, 0.96, lat));
 
-  const grad = ctx.createLinearGradient(0, 0, 512, 0);
-  if (variant === 'saturn') {
-    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-    grad.addColorStop(0.08, 'rgba(150, 134, 110, 0.24)');
-    grad.addColorStop(0.22, 'rgba(198, 174, 136, 0.58)');
-    grad.addColorStop(0.32, 'rgba(235, 218, 184, 0.94)');
-    grad.addColorStop(0.48, 'rgba(218, 194, 152, 0.88)');
-    grad.addColorStop(0.58, 'rgba(195, 170, 132, 0.78)');
-    grad.addColorStop(0.61, 'rgba(20, 16, 14, 0.06)'); // Cassini Division
-    grad.addColorStop(0.67, 'rgba(20, 16, 14, 0.08)');
-    grad.addColorStop(0.71, 'rgba(212, 194, 162, 0.76)');
-    grad.addColorStop(0.84, 'rgba(192, 175, 146, 0.62)');
-    grad.addColorStop(0.88, 'rgba(20, 16, 14, 0.14)'); // Encke Gap
-    grad.addColorStop(0.92, 'rgba(182, 166, 140, 0.45)');
-    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-  } else if (variant === 'uranus') {
-    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-    grad.addColorStop(0.35, 'rgba(165, 232, 240, 0.16)');
-    grad.addColorStop(0.55, 'rgba(205, 246, 250, 0.36)');
-    grad.addColorStop(0.75, 'rgba(165, 232, 240, 0.14)');
-    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    // Great Red Spot positioned on front-facing southern hemisphere
+    vec3 spotCenter = normalize(vec3(0.45, -0.34, 0.82));
+    vec3 d = vObjPos - spotCenter;
+    float distSpot = length(vec3(d.x * 1.15, d.y * 2.1, d.z * 1.15));
+    if (distSpot < 0.32) {
+      float sw = sin(distSpot * 26.0 - fine * 4.5) * 0.5 + 0.5;
+      vec3 grs = mix(vec3(0.76, 0.23, 0.13), vec3(0.95, 0.48, 0.28), sw);
+      albedo = mix(albedo, grs, smoothstep(0.32, 0.09, distSpot) * 0.92);
+    }
+    specMask = 0.06;
+  } else if (uPlanetType == 5) {
+    // SATURN — silky golden-champagne bands + hexagonal polar shadow
+    float turb = snoise(vec3(vObjPos.x * 3.0, vObjPos.y * 10.0, vObjPos.z * 3.0)) * 0.032;
+    float y = vObjPos.y + turb;
+    float wave = sin(y * 18.0) * 0.42 + cos(y * 34.0) * 0.22 + sin(y * 8.0) * 0.36;
+    float t = wave * 0.5 + 0.5;
+
+    vec3 deepGold  = vec3(0.66, 0.52, 0.32);
+    vec3 warmGold  = vec3(0.89, 0.76, 0.49);
+    vec3 champagne = vec3(0.98, 0.92, 0.74);
+    vec3 polarTint = vec3(0.46, 0.46, 0.42);
+
+    albedo = mix(deepGold, warmGold, smoothstep(0.15, 0.55, t));
+    albedo = mix(albedo, champagne, smoothstep(0.52, 0.92, t));
+    albedo = mix(albedo, polarTint, smoothstep(0.76, 0.98, lat));
+    specMask = 0.08;
+  } else if (uPlanetType == 6) {
+    // URANUS — smooth aquamarine-mint methane atmosphere
+    float band = sin((vObjPos.y + snoise(vObjPos * 2.5) * 0.05) * 9.0) * 0.5 + 0.5;
+    albedo = mix(vec3(0.38, 0.80, 0.88), vec3(0.72, 0.96, 0.98), band * 0.45 + lat * 0.45);
+    specMask = 0.14;
+  } else if (uPlanetType == 7) {
+    // NEPTUNE — vivid sapphire-cobalt bands + bright high-altitude methane cirrus + Great Dark Spot
+    float turb = snoise(vec3(vObjPos.x * 3.5, vObjPos.y * 10.0, vObjPos.z * 3.5)) * 0.06;
+    float band = sin((vObjPos.y + turb) * 14.0) * 0.5 + 0.5;
+    float wisps = fbm4(vec3(vObjPos.x * 5.0 + uTime * 0.025, vObjPos.y * 18.0, vObjPos.z * 5.0));
+
+    vec3 deepBlue = vec3(0.08, 0.20, 0.64);
+    vec3 electric = vec3(0.24, 0.48, 0.95);
+    albedo = mix(deepBlue, electric, band * 0.68 + (1.0 - lat) * 0.32);
+
+    // High-altitude bright ice-cyan streaks
+    float streak = smoothstep(0.66, 0.84, wisps);
+    albedo = mix(albedo, vec3(0.76, 0.92, 1.0), streak * 0.72);
+
+    // Great Dark Spot
+    vec3 dSpot = vObjPos - normalize(vec3(0.38, -0.22, 0.88));
+    float dDist = length(vec3(dSpot.x * 1.25, dSpot.y * 2.0, dSpot.z * 1.25));
+    albedo = mix(albedo, vec3(0.04, 0.10, 0.40), smoothstep(0.24, 0.04, dDist) * 0.82);
+    specMask = 0.18;
   } else {
-    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-    grad.addColorStop(0.35, 'rgba(110, 175, 255, 0.16)');
-    grad.addColorStop(0.62, 'rgba(160, 215, 255, 0.36)');
-    grad.addColorStop(0.78, 'rgba(95, 160, 255, 0.14)');
-    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    // MOON — heavily cratered lunar maria & highlands
+    float maria = fbm(vObjPos * 2.6);
+    float micro = fbm4(vObjPos * 10.0);
+    float craters = smoothstep(0.08, 0.22, abs(snoise(vObjPos * 13.0)));
+    float g = clamp(0.28 + maria * 0.48 + micro * 0.18 + craters * 0.14, 0.18, 0.92);
+    albedo = vec3(g, g * 0.985, g * 0.96);
+    bumpGrad = (g - 0.5) * 0.45;
   }
 
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 32);
+  // Subtle surface relief shading perturbation
+  float relief = clamp(diff + bumpGrad * 0.28 * diff, 0.0, 1.15);
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  RING_TEX_CACHE[variant] = texture;
-  return texture;
+  // Subtle warm candy-gold cosmic bounce fill on the night side so dark limbs stay readable & lush
+  vec3 ambient = albedo * vec3(0.085, 0.075, 0.125);
+  vec3 sunlit = albedo * relief * vec3(1.06, 1.01, 0.94);
+
+  // Specular glint (strong on Earth's oceans)
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), specPower) * specMask * smoothstep(0.02, 0.35, rawDot);
+  vec3 specColor = vec3(1.0, 0.94, 0.78) * spec * 0.75;
+
+  // Rayleigh Fresnel atmospheric scattering (brightest on sunlit horizon limb)
+  float dayRim = smoothstep(-0.35, 0.65, rawDot);
+  vec3 atmo = uAtmoColor * fresnel * uAtmoStrength * (0.28 + 0.95 * dayRim);
+
+  vec3 finalColor = ambient + sunlit + specColor + atmo + emissiveNight;
+  gl_FragColor = vec4(finalColor, 1.0);
 }
+`;
 
-function createRadialRingGeometry(innerRadius, outerRadius, segments = 128) {
-  const geom = new THREE.RingGeometry(innerRadius, outerRadius, segments, 1);
-  const pos = geom.attributes.position;
-  const uv = geom.attributes.uv;
-  const v3 = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v3.fromBufferAttribute(pos, i);
-    const r = v3.length();
-    const u = (r - innerRadius) / (outerRadius - innerRadius);
-    uv.setXY(i, u, 0.5);
+// 3. EARTH DRIFTING VOLUMETRIC CLOUD LAYER SHADER
+const EARTH_CLOUDS_FRAGMENT = /* glsl */ `
+uniform float uTime;
+uniform vec3 uLightPos;
+uniform int uPointLight;
+varying vec3 vObjPos;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+${GLSL_NOISE_3D}
+
+void main() {
+  vec3 p = vObjPos * 3.4 + vec3(uTime * 0.018, 0.0, -uTime * 0.01);
+  float swirl = snoise(p * 1.2) * 0.35;
+  float n = fbm(p + vec3(swirl, swirl * 0.5, -swirl));
+  float alpha = smoothstep(0.52, 0.80, n) * 0.84;
+  if (alpha < 0.01) discard;
+
+  vec3 N = normalize(vWorldNormal);
+  vec3 L = uPointLight == 1 ? normalize(uLightPos - vWorldPos) : normalize(uLightPos);
+  float diff = smoothstep(-0.18, 0.85, dot(N, L));
+  vec3 col = mix(vec3(0.08, 0.10, 0.18), vec3(0.99, 0.98, 0.96), diff);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+// 4. REALISTIC PLANETARY RINGS SHADER WITH LIVE PLANET SHADOW CASTING!
+const RING_VERTEX = /* glsl */ `
+varying vec3 vLocalPos;
+varying vec3 vWorldPos;
+void main() {
+  vLocalPos = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const RING_FRAGMENT = /* glsl */ `
+uniform float uInner;
+uniform float uOuter;
+uniform float uPlanetRadius;
+uniform vec3 uPlanetCenter;
+uniform vec3 uLightPos;
+uniform int uPointLight;
+uniform int uVariant; // 0 = Saturn, 1 = Uranus, 2 = Neptune
+varying vec3 vLocalPos;
+varying vec3 vWorldPos;
+
+void main() {
+  float r = length(vLocalPos.xy);
+  float t = (r - uInner) / (uOuter - uInner);
+  if (t < 0.0 || t > 1.0) discard;
+
+  vec3 col = vec3(0.92, 0.84, 0.68);
+  float alpha = 0.0;
+
+  if (uVariant == 0) {
+    // SATURN: C-Ring -> B-Ring -> Cassini Division -> A-Ring -> Encke Gap -> F-Ring
+    float micro = 0.84 + 0.16 * sin(t * 195.0) * cos(t * 72.0);
+    if (t < 0.18) {
+      // Translucent dusty C-ring
+      col = vec3(0.62, 0.54, 0.44);
+      alpha = smoothstep(0.0, 0.16, t) * 0.34;
+    } else if (t < 0.57) {
+      // Dense golden-champagne B-ring
+      float b = (t - 0.18) / 0.39;
+      col = mix(vec3(0.84, 0.72, 0.52), vec3(0.99, 0.92, 0.74), sin(b * 3.14159));
+      alpha = (0.76 + 0.20 * sin(b * 18.0)) * micro;
+    } else if (t < 0.645) {
+      // Cassini Division (crisp dark gap)
+      col = vec3(0.18, 0.15, 0.14);
+      alpha = 0.06;
+    } else if (t < 0.87) {
+      // A-ring
+      col = vec3(0.85, 0.76, 0.61);
+      alpha = 0.68 * micro;
+    } else if (t < 0.895) {
+      // Encke Gap
+      col = vec3(0.18, 0.16, 0.15);
+      alpha = 0.09;
+    } else {
+      // Outer A/F edge taper
+      col = vec3(0.82, 0.75, 0.62);
+      alpha = (1.0 - smoothstep(0.895, 1.0, t)) * 0.56 * micro;
+    }
+  } else if (uVariant == 1) {
+    // URANUS: thin ice-aqua ring arcs
+    float band = sin(t * 36.0) * 0.5 + 0.5;
+    col = vec3(0.68, 0.94, 0.98);
+    alpha = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.7, 1.0, t)) * (0.24 + 0.22 * band);
+  } else {
+    // NEPTUNE: delicate sapphire-silver Adams ring
+    float band = sin(t * 28.0) * 0.5 + 0.5;
+    col = vec3(0.55, 0.76, 1.0);
+    alpha = smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.75, 1.0, t)) * (0.22 + 0.26 * band);
   }
-  uv.needsUpdate = true;
-  return geom;
-}
 
-// Single orbiting planet inside the full 3D rotating Solar System
-const OrbitingSystemPlanet = ({
+  // Real-time curved shadow cast by the planet sphere onto its rings!
+  vec3 L = uPointLight == 1 ? normalize(uLightPos - vWorldPos) : normalize(uLightPos);
+  vec3 oc = vWorldPos - uPlanetCenter;
+  float proj = dot(oc, L);
+  float shadow = 1.0;
+  if (proj < 0.0) {
+    vec3 closest = oc - L * proj;
+    float dist = length(closest);
+    shadow = smoothstep(uPlanetRadius * 0.95, uPlanetRadius * 1.06, dist);
+  }
+
+  vec3 litCol = col * (0.14 + 0.92 * shadow);
+  gl_FragColor = vec4(litCol, alpha);
+}
+`;
+
+// 5. PLANETARY ATMOSPHERE FRESNEL RIM HALO SHADER (feathered outer falloff, zero hard bubble outline)
+const ATMO_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+uniform vec3 uLightPos;
+uniform int uPointLight;
+uniform float uIntensity;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+varying vec3 vViewDir;
+
+void main() {
+  vec3 N = normalize(vWorldNormal);
+  vec3 V = normalize(vViewDir);
+  vec3 L = uPointLight == 1 ? normalize(uLightPos - vWorldPos) : normalize(uLightPos);
+
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  // Peaks just outside planet horizon and fades smoothly to 0.0 at outer halo sphere edge
+  float softHalo = pow(ndv, 4.2);
+  float sunSide = smoothstep(-0.35, 0.85, dot(-N, L));
+  float alpha = softHalo * (0.20 + 0.80 * sunSide) * uIntensity;
+  gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.78));
+}
+`;
+
+// ============================================================================
+// PLANET TYPE ENUM & STATION CAMERA CHOREOGRAPHY
+// ============================================================================
+const PLANET_IDS = {
+  mercury: 0,
+  venus: 1,
+  earth: 2,
+  mars: 3,
+  jupiter: 4,
+  saturn: 5,
+  uranus: 6,
+  neptune: 7,
+  moon: 8,
+};
+
+// 6 Stations matching App.jsx & PlanetNav.jsx
+// Alternating composition: Hero (Solar right), Earth (right), Saturn (left), Mars (right), Jupiter (left), Neptune (left-center)
+export const UNIVERSE_STATIONS = [
+  {
+    id: 'home',
+    progress: 0.0,
+    camPos: new THREE.Vector3(-0.35, 1.65, 7.6),
+    lookAt: new THREE.Vector3(0.65, -0.05, -1.0),
+    pinWorld: new THREE.Vector3(1.55, 2.05, -1.0),
+    pinTitle: 'SOLAR SYSTEM · 8 PLANETS',
+    pinSub: 'G2V STAR · DRAG TO ORBIT',
+  },
+  {
+    id: 'about',
+    progress: 0.2,
+    camPos: new THREE.Vector3(0.25, -9.2, 5.15),
+    lookAt: new THREE.Vector3(0.35, -9.2, -0.8),
+    pinWorld: new THREE.Vector3(1.95, -7.25, -0.8),
+    pinTitle: 'EARTH · 1.00 AU',
+    pinSub: 'Ø 12,742 KM · HABITABLE ZONE',
+  },
+  {
+    id: 'skills',
+    progress: 0.4,
+    camPos: new THREE.Vector3(-0.25, -18.5, 5.5),
+    lookAt: new THREE.Vector3(-0.45, -18.5, -0.9),
+    pinWorld: new THREE.Vector3(-2.05, -16.65, -0.9),
+    pinTitle: 'SATURN · 9.58 AU',
+    pinSub: 'Ø 116,460 KM · CASSINI RINGS',
+  },
+  {
+    id: 'projects',
+    progress: 0.6,
+    camPos: new THREE.Vector3(0.25, -27.8, 5.05),
+    lookAt: new THREE.Vector3(0.35, -27.8, -0.8),
+    pinWorld: new THREE.Vector3(1.98, -25.9, -0.8),
+    pinTitle: 'MARS · 1.52 AU',
+    pinSub: 'Ø 6,779 KM · RED FRONTIER',
+  },
+  {
+    id: 'articles',
+    progress: 0.8,
+    camPos: new THREE.Vector3(-0.25, -37.2, 5.55),
+    lookAt: new THREE.Vector3(-0.45, -37.2, -0.9),
+    pinWorld: new THREE.Vector3(-2.1, -35.15, -0.9),
+    pinTitle: 'JUPITER · 5.20 AU',
+    pinSub: 'Ø 139,820 KM · GREAT RED SPOT',
+  },
+  {
+    id: 'contact',
+    progress: 1.0,
+    camPos: new THREE.Vector3(-0.2, -46.5, 5.25),
+    lookAt: new THREE.Vector3(-0.35, -46.5, -0.8),
+    pinWorld: new THREE.Vector3(-1.25, -44.65, -0.8),
+    pinTitle: 'NEPTUNE · 30.07 AU',
+    pinSub: 'Ø 49,244 KM · FINAL ORBIT',
+  },
+];
+
+// Pre-allocated scratch vectors (ZERO garbage collection inside useFrame!)
+const _tmpCam = new THREE.Vector3();
+const _tmpLook = new THREE.Vector3();
+const _tmpSunPos = new THREE.Vector3();
+const _tmpPlanetCenter = new THREE.Vector3();
+const _tmpPinProj = new THREE.Vector3();
+
+// ============================================================================
+// REUSABLE SHADER-DRIVEN REALISTIC PLANET MESH
+// ============================================================================
+const ShaderPlanet = ({
+  planet,
+  radius,
+  segments = 56,
+  spinSpeed = 0.25,
+  axialTilt = [0, 0, 0.1],
+  atmoColor = '#FFD24C',
+  atmoStrength = 0.45,
+  ring = null,
+  hasClouds = false,
+  moon = null,
+  pointLightRef = null,
+  directionalLight = [0.82, 0.36, 0.65],
+  speedRef = null,
+}) => {
+  const groupRef = useRef();
+  const sphereRef = useRef();
+  const cloudRef = useRef();
+  const moonPivotRef = useRef();
+  const planetMatRef = useRef();
+  const cloudMatRef = useRef();
+  const ringMatRef = useRef();
+  const atmoMatRef = useRef();
+
+  const planetId = PLANET_IDS[planet] ?? 0;
+
+  const uniforms = useMemo(
+    () => ({
+      uPlanetType: { value: planetId },
+      uTime: { value: 0 },
+      uLightPos: { value: new THREE.Vector3(...directionalLight) },
+      uPointLight: { value: pointLightRef ? 1 : 0 },
+      uAtmoColor: { value: new THREE.Color(atmoColor) },
+      uAtmoStrength: { value: atmoStrength },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [planetId, atmoColor, atmoStrength]
+  );
+
+  const cloudUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uLightPos: { value: new THREE.Vector3(...directionalLight) },
+      uPointLight: { value: pointLightRef ? 1 : 0 },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const ringUniforms = useMemo(
+    () =>
+      ring
+        ? {
+            uInner: { value: radius * ring.inner },
+            uOuter: { value: radius * ring.outer },
+            uPlanetRadius: { value: radius },
+            uPlanetCenter: { value: new THREE.Vector3() },
+            uLightPos: { value: new THREE.Vector3(...directionalLight) },
+            uPointLight: { value: pointLightRef ? 1 : 0 },
+            uVariant: { value: ring.variant === 'saturn' ? 0 : ring.variant === 'uranus' ? 1 : 2 },
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ring, radius]
+  );
+
+  const atmoUniforms = useMemo(
+    () => ({
+      uColor: { value: new THREE.Color(atmoColor) },
+      uLightPos: { value: new THREE.Vector3(...directionalLight) },
+      uPointLight: { value: pointLightRef ? 1 : 0 },
+      uIntensity: { value: atmoStrength * 1.15 },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [atmoColor, atmoStrength]
+  );
+
+  const moonUniforms = useMemo(
+    () =>
+      moon
+        ? {
+            uPlanetType: { value: PLANET_IDS.moon },
+            uTime: { value: 0 },
+            uLightPos: { value: new THREE.Vector3(...directionalLight) },
+            uPointLight: { value: pointLightRef ? 1 : 0 },
+            uAtmoColor: { value: new THREE.Color('#DDE6F5') },
+            uAtmoStrength: { value: 0.08 },
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [moon]
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05) * (speedRef ? speedRef.current : 1);
+    const elapsed = state.clock.elapsedTime;
+
+    if (sphereRef.current) sphereRef.current.rotation.y += dt * spinSpeed;
+    if (cloudRef.current) cloudRef.current.rotation.y += dt * (spinSpeed * 1.32);
+    if (moonPivotRef.current) moonPivotRef.current.rotation.y += dt * (moon?.speed || 0.55);
+
+    if (planetMatRef.current) {
+      planetMatRef.current.uniforms.uTime.value = elapsed;
+    }
+    if (cloudMatRef.current) {
+      cloudMatRef.current.uniforms.uTime.value = elapsed;
+    }
+
+    // Update live Sun world position for hero solar system point lighting
+    if (pointLightRef?.current) {
+      pointLightRef.current.getWorldPosition(_tmpSunPos);
+      if (planetMatRef.current) planetMatRef.current.uniforms.uLightPos.value.copy(_tmpSunPos);
+      if (cloudMatRef.current) cloudMatRef.current.uniforms.uLightPos.value.copy(_tmpSunPos);
+      if (atmoMatRef.current) atmoMatRef.current.uniforms.uLightPos.value.copy(_tmpSunPos);
+      if (ringMatRef.current) ringMatRef.current.uniforms.uLightPos.value.copy(_tmpSunPos);
+      if (moonUniforms) moonUniforms.uLightPos.value.copy(_tmpSunPos);
+    }
+
+    if (ringMatRef.current && groupRef.current) {
+      groupRef.current.getWorldPosition(_tmpPlanetCenter);
+      ringMatRef.current.uniforms.uPlanetCenter.value.copy(_tmpPlanetCenter);
+    }
+  });
+
+  return (
+    <group ref={groupRef}>
+      <group rotation={axialTilt}>
+        {/* Main Planet Sphere */}
+        <mesh ref={sphereRef}>
+          <sphereGeometry args={[radius, segments, segments]} />
+          <shaderMaterial
+            ref={planetMatRef}
+            vertexShader={COMMON_VERTEX}
+            fragmentShader={PLANET_FRAGMENT}
+            uniforms={uniforms}
+          />
+        </mesh>
+
+        {/* Separate Drifting Volumetric Cloud Deck (Earth) */}
+        {hasClouds && (
+          <mesh ref={cloudRef} scale={1.018}>
+            <sphereGeometry args={[radius, Math.max(32, segments - 8), Math.max(32, segments - 8)]} />
+            <shaderMaterial
+              ref={cloudMatRef}
+              vertexShader={COMMON_VERTEX}
+              fragmentShader={EARTH_CLOUDS_FRAGMENT}
+              uniforms={cloudUniforms}
+              transparent
+              depthWrite={false}
+            />
+          </mesh>
+        )}
+
+        {/* Rayleigh Fresnel Outer Atmosphere Glow (feathered volumetric halo) */}
+        {atmoStrength > 0.05 && (
+          <mesh scale={1.16}>
+            <sphereGeometry args={[radius, 36, 36]} />
+            <shaderMaterial
+              ref={atmoMatRef}
+              vertexShader={COMMON_VERTEX}
+              fragmentShader={ATMO_FRAGMENT}
+              uniforms={atmoUniforms}
+              transparent
+              side={THREE.BackSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+        )}
+
+        {/* Multi-band Planetary Rings with Real-Time Planet Shadow */}
+        {ring && ringUniforms && (
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[radius * ring.inner, radius * ring.outer, 128, 1]} />
+            <shaderMaterial
+              ref={ringMatRef}
+              vertexShader={RING_VERTEX}
+              fragmentShader={RING_FRAGMENT}
+              uniforms={ringUniforms}
+              transparent
+              side={THREE.DoubleSide}
+              depthWrite={false}
+            />
+          </mesh>
+        )}
+      </group>
+
+      {/* Orbiting Natural Moon */}
+      {moon && moonUniforms && (
+        <group ref={moonPivotRef} rotation={[0.16, 0, 0.1]}>
+          <mesh position={[radius * moon.distance, 0, 0]}>
+            <sphereGeometry args={[moon.radius, 28, 28]} />
+            <shaderMaterial
+              vertexShader={COMMON_VERTEX}
+              fragmentShader={PLANET_FRAGMENT}
+              uniforms={moonUniforms}
+            />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+};
+
+// ============================================================================
+// ORBITING PLANET INSIDE THE HERO 3D SOLAR SYSTEM
+// ============================================================================
+const OrbitingHeroPlanet = ({
   planet,
   orbitRadius,
   size,
   orbitSpeed,
-  spinSpeed = 0.45,
-  initialAngle = 0,
-  axialTilt = [0, 0, 0.1],
-  glowColor,
+  spinSpeed,
+  initialAngle,
+  axialTilt = [0, 0, 0.12],
+  atmoColor,
+  atmoStrength = 0.45,
   ring = null,
-  hasMoon = false,
-  speedMultiplier = 1,
+  hasClouds = false,
+  moon = null,
+  orbitTint = '#FFD24C',
+  sunRef,
+  speedRef,
 }) => {
   const orbitRef = useRef();
-  const sphereRef = useRef();
-  const cloudRef = useRef();
-  const moonPivotRef = useRef();
-
-  const { map, bumpMap, cloudMap } = useMemo(() => getRealPlanetMaps(planet), [planet]);
-  const moonMaps = useMemo(() => (hasMoon ? getRealPlanetMaps('moon') : null), [hasMoon]);
-  const ringData = useMemo(() => {
-    if (!ring) return null;
-    return {
-      geom: createRadialRingGeometry(size * ring.inner, size * ring.outer, 96),
-      tex: getRealisticRingTexture(ring.variant),
-    };
-  }, [ring, size]);
 
   useEffect(() => {
     if (orbitRef.current) {
@@ -463,621 +840,628 @@ const OrbitingSystemPlanet = ({
   }, [initialAngle]);
 
   useFrame((_, delta) => {
-    const dt = delta * speedMultiplier;
+    const dt = Math.min(delta, 0.05) * (speedRef ? speedRef.current : 1);
     if (orbitRef.current) {
       orbitRef.current.rotation.y += dt * orbitSpeed;
-    }
-    if (sphereRef.current) {
-      sphereRef.current.rotation.y += dt * spinSpeed;
-    }
-    if (cloudRef.current) {
-      cloudRef.current.rotation.y += dt * spinSpeed * 1.35;
-    }
-    if (moonPivotRef.current) {
-      moonPivotRef.current.rotation.y += dt * 1.6;
     }
   });
 
   return (
     <group>
-      {/* Fine Glowing Orbital Path Track */}
+      {/* Crisp Luminous Keplerian Orbital Track */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[orbitRadius, 0.0055, 8, 128]} />
+        <torusGeometry args={[orbitRadius, 0.0045, 8, 140]} />
         <meshBasicMaterial
-          color="#FFB86B"
+          color={orbitTint}
           transparent
-          opacity={0.18}
+          opacity={0.22}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
       </mesh>
 
-      {/* Revolving Planet Pivot */}
       <group ref={orbitRef}>
         <group position={[orbitRadius, 0, 0]}>
-          <group rotation={axialTilt}>
-            <mesh ref={sphereRef}>
-              <sphereGeometry args={[size, 40, 40]} />
-              <meshStandardMaterial
-                map={map}
-                bumpMap={bumpMap}
-                bumpScale={0.015}
-                roughness={planet === 'earth' ? 0.58 : 0.82}
-                metalness={0.05}
-              />
-            </mesh>
-
-            {cloudMap && (
-              <mesh ref={cloudRef} scale={1.02}>
-                <sphereGeometry args={[size, 36, 36]} />
-                <meshStandardMaterial
-                  map={cloudMap}
-                  transparent
-                  opacity={0.82}
-                  roughness={0.9}
-                  depthWrite={false}
-                />
-              </mesh>
-            )}
-
-            {glowColor && (
-              <mesh scale={1.1}>
-                <sphereGeometry args={[size, 24, 24]} />
-                <meshBasicMaterial
-                  color={glowColor}
-                  transparent
-                  opacity={0.15}
-                  side={THREE.BackSide}
-                  blending={THREE.AdditiveBlending}
-                  depthWrite={false}
-                />
-              </mesh>
-            )}
-
-            {ringData && (
-              <mesh geometry={ringData.geom} rotation={[Math.PI / 2, 0, 0]}>
-                <meshStandardMaterial
-                  map={ringData.tex}
-                  transparent
-                  opacity={ring.opacity ?? 0.92}
-                  roughness={0.75}
-                  side={THREE.DoubleSide}
-                  depthWrite={false}
-                />
-              </mesh>
-            )}
-          </group>
-
-          {/* Earth's Orbiting Moon */}
-          {hasMoon && moonMaps && (
-            <group ref={moonPivotRef} rotation={[0.14, 0, 0.08]}>
-              <mesh position={[size * 2.15, 0, 0]}>
-                <sphereGeometry args={[size * 0.28, 20, 20]} />
-                <meshStandardMaterial map={moonMaps.map} bumpMap={moonMaps.bumpMap} bumpScale={0.01} roughness={0.92} />
-              </mesh>
-            </group>
-          )}
+          <ShaderPlanet
+            planet={planet}
+            radius={size}
+            segments={36}
+            spinSpeed={spinSpeed}
+            axialTilt={axialTilt}
+            atmoColor={atmoColor}
+            atmoStrength={atmoStrength}
+            ring={ring}
+            hasClouds={hasClouds}
+            moon={moon}
+            pointLightRef={sunRef}
+            speedRef={speedRef}
+          />
         </group>
       </group>
     </group>
   );
 };
 
-// Realistic Rotating Asteroid Belt between Mars & Jupiter
-const AsteroidBelt = ({ inner = 2.88, outer = 3.22, count = 850, speedMultiplier = 1 }) => {
-  const beltRef = useRef();
+// ============================================================================
+// INSTANCED 3D ROCKY ASTEROID BELT (REAL TUMBLING 3D ROCKS!)
+// ============================================================================
+const InstancedAsteroidBelt = ({ inner = 2.86, outer = 3.24, count = 420, speedRef }) => {
+  const meshRef = useRef();
 
-  const positions = useMemo(() => {
-    const pos = new Float32Array(count * 3);
+  useEffect(() => {
+    if (!meshRef.current) return;
+    const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
       const r = inner + Math.random() * (outer - inner);
       const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 0.14;
-      pos[i * 3] = Math.cos(theta) * r;
-      pos[i * 3 + 1] = y;
-      pos[i * 3 + 2] = Math.sin(theta) * r;
+      const y = (Math.random() - 0.5) * 0.18;
+      dummy.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      const s = 0.011 + Math.pow(Math.random(), 2.2) * 0.026;
+      dummy.scale.set(s * (0.8 + Math.random() * 0.6), s * (0.7 + Math.random() * 0.5), s);
+      dummy.updateMatrix();
+      meshRef.current.setMatrixAt(i, dummy.matrix);
     }
-    return pos;
+    meshRef.current.instanceMatrix.needsUpdate = true;
   }, [inner, outer, count]);
 
   useFrame((_, delta) => {
-    if (beltRef.current) {
-      beltRef.current.rotation.y += delta * 0.055 * speedMultiplier;
+    const dt = Math.min(delta, 0.05) * (speedRef ? speedRef.current : 1);
+    if (meshRef.current) {
+      meshRef.current.rotation.y += dt * 0.055;
     }
   });
 
   return (
-    <Points ref={beltRef} positions={positions} stride={3} frustumCulled={false}>
-      <PointMaterial
-        transparent
-        color="#C9B39B"
-        size={0.028}
-        sizeAttenuation
-        depthWrite={false}
-        opacity={0.68}
-      />
-    </Points>
+    <instancedMesh ref={meshRef} args={[null, null, count]}>
+      <dodecahedronGeometry args={[1, 0]} />
+      <meshStandardMaterial color="#BFA892" roughness={0.92} metalness={0.1} />
+    </instancedMesh>
   );
 };
 
-// Complete Real-World Rotating 3D Solar System (The Sun + All 8 Planets + Asteroid Belt)
-const RealSolarSystem3D = ({ interactive = false, speedMultiplier = 1 }) => {
+// ============================================================================
+// HERO-INTEGRATED REALISTIC 3D SOLAR SYSTEM (SUN + 8 PLANETS + ASTEROID BELT)
+// ============================================================================
+const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
   const systemRef = useRef();
-  const sunRef = useRef();
-  const { map: sunMap } = useMemo(() => getRealPlanetMaps('sun'), []);
+  const sunMeshRef = useRef();
+  const sunMatRef = useRef();
+  const coronaInnerRef = useRef();
+  const coronaOuterRef = useRef();
 
-  useFrame((_, delta) => {
-    if (sunRef.current) {
-      sunRef.current.rotation.y += delta * 0.12 * speedMultiplier;
-    }
-    if (systemRef.current) {
-      const targetPos = interactive ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(-1.35, -0.05, -2.6);
-      const targetScale = interactive ? 1.12 : 0.72;
-      systemRef.current.position.lerp(targetPos, 0.06);
-      const s = THREE.MathUtils.lerp(systemRef.current.scale.x, targetScale, 0.06);
-      systemRef.current.scale.setScalar(s);
+  const sunUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const coronaInnerUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uColorInner: { value: new THREE.Color('#FFF2A6') },
+      uColorOuter: { value: new THREE.Color('#FFD24C') },
+      uIntensity: { value: 0.92 },
+    }),
+    []
+  );
+  const coronaOuterUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uColorInner: { value: new THREE.Color('#FF9B42') },
+      uColorOuter: { value: new THREE.Color('#FF5C8D') },
+      uIntensity: { value: 0.42 },
+    }),
+    []
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const elapsed = state.clock.elapsedTime;
+    const speed = speedRef ? speedRef.current : 1;
+
+    if (sunMatRef.current) sunMatRef.current.uniforms.uTime.value = elapsed * Math.max(0.25, speed);
+    if (coronaInnerRef.current) coronaInnerRef.current.uniforms.uTime.value = elapsed;
+    if (coronaOuterRef.current) coronaOuterRef.current.uniforms.uTime.value = elapsed * 0.8;
+    if (sunMeshRef.current) sunMeshRef.current.rotation.y += dt * 0.08 * speed;
+
+    // Smooth inertia drag-to-orbit directly inside the Hero (never captures scroll wheel!)
+    if (systemRef.current && heroOrbitRef?.current) {
+      const targetRotX = 0.44 + heroOrbitRef.current.pitch;
+      const targetRotY = heroOrbitRef.current.yaw;
+      systemRef.current.rotation.x = THREE.MathUtils.lerp(systemRef.current.rotation.x, targetRotX, 0.08);
+      systemRef.current.rotation.y = THREE.MathUtils.lerp(systemRef.current.rotation.y, targetRotY, 0.08);
     }
   });
 
   return (
-    <group ref={systemRef} position={[-1.35, -0.05, -2.6]} scale={0.72} rotation={[0.42, 0, -0.14]}>
-      {/* Central Blazing Sun */}
-      <mesh ref={sunRef}>
-        <sphereGeometry args={[0.92, 64, 64]} />
-        <meshBasicMaterial map={sunMap} />
+    <group ref={systemRef} position={[1.55, 0.12, -1.0]} scale={0.78} rotation={[0.44, 0, -0.11]}>
+      {/* Blazing Photorealistic Sun */}
+      <mesh ref={sunMeshRef}>
+        <sphereGeometry args={[0.94, 64, 64]} />
+        <shaderMaterial
+          ref={sunMatRef}
+          vertexShader={COMMON_VERTEX}
+          fragmentShader={SUN_FRAGMENT}
+          uniforms={sunUniforms}
+        />
       </mesh>
-      {/* Inner Solar Corona */}
-      <mesh scale={1.13}>
-        <sphereGeometry args={[0.92, 48, 48]} />
-        <meshBasicMaterial
-          color="#FF8822"
+
+      {/* Inner Candy-Gold Solar Corona (feathered volumetric bloom) */}
+      <mesh scale={1.48}>
+        <sphereGeometry args={[0.94, 48, 48]} />
+        <shaderMaterial
+          ref={coronaInnerRef}
+          vertexShader={CORONA_VERTEX}
+          fragmentShader={CORONA_FRAGMENT}
+          uniforms={coronaInnerUniforms}
           transparent
-          opacity={0.32}
           side={THREE.BackSide}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
       </mesh>
-      {/* Outer Solar Glow */}
-      <mesh scale={1.36}>
-        <sphereGeometry args={[0.92, 32, 32]} />
-        <meshBasicMaterial
-          color="#FF6B1A"
+
+      {/* Outer Volumetric Solar Flare Aura */}
+      <mesh scale={2.15}>
+        <sphereGeometry args={[0.94, 36, 36]} />
+        <shaderMaterial
+          ref={coronaOuterRef}
+          vertexShader={CORONA_VERTEX}
+          fragmentShader={CORONA_FRAGMENT}
+          uniforms={coronaOuterUniforms}
           transparent
-          opacity={0.12}
           side={THREE.BackSide}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
       </mesh>
-      {/* Real Solar Omni Light illuminating every orbiting planet from the Sun's center */}
-      <pointLight color="#FFF4DF" intensity={22} distance={30} decay={1.2} />
+
+      {/* Real Point Light at Sun Core illuminating asteroid belt & planets */}
+      <pointLight color="#FFF2CC" intensity={18} distance={26} decay={1.3} />
 
       {/* 1. Mercury */}
-      <OrbitingSystemPlanet
+      <OrbitingHeroPlanet
         planet="mercury"
-        orbitRadius={1.38}
-        size={0.11}
-        orbitSpeed={0.82}
-        spinSpeed={0.25}
-        initialAngle={0.8}
-        speedMultiplier={speedMultiplier}
+        orbitRadius={1.42}
+        size={0.115}
+        orbitSpeed={0.86}
+        spinSpeed={0.28}
+        initialAngle={0.9}
+        atmoColor="#C4BEB4"
+        atmoStrength={0.12}
+        orbitTint="#FFD24C"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
       {/* 2. Venus */}
-      <OrbitingSystemPlanet
+      <OrbitingHeroPlanet
         planet="venus"
-        orbitRadius={1.76}
-        size={0.17}
-        orbitSpeed={0.58}
+        orbitRadius={1.82}
+        size={0.175}
+        orbitSpeed={0.62}
         spinSpeed={-0.18}
-        initialAngle={2.4}
-        glowColor="#F0C77A"
-        speedMultiplier={speedMultiplier}
+        initialAngle={2.5}
+        atmoColor="#FFE08C"
+        atmoStrength={0.55}
+        orbitTint="#FFD24C"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
-      {/* 3. Earth + Moon */}
-      <OrbitingSystemPlanet
+      {/* 3. Earth + Clouds + Night City Lights + Moon */}
+      <OrbitingHeroPlanet
         planet="earth"
-        orbitRadius={2.2}
-        size={0.19}
-        orbitSpeed={0.44}
+        orbitRadius={2.26}
+        size={0.2}
+        orbitSpeed={0.46}
         spinSpeed={0.75}
-        initialAngle={4.1}
+        initialAngle={4.3}
         axialTilt={[0.08, 0, 0.41]}
-        glowColor="#4DA6FF"
-        hasMoon
-        speedMultiplier={speedMultiplier}
+        atmoColor="#57B8FF"
+        atmoStrength={0.65}
+        hasClouds
+        moon={{ radius: 0.055, distance: 2.05, speed: 1.5 }}
+        orbitTint="#57B8FF"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
       {/* 4. Mars */}
-      <OrbitingSystemPlanet
+      <OrbitingHeroPlanet
         planet="mars"
-        orbitRadius={2.62}
-        size={0.145}
-        orbitSpeed={0.33}
+        orbitRadius={2.66}
+        size={0.15}
+        orbitSpeed={0.35}
         spinSpeed={0.65}
-        initialAngle={5.5}
+        initialAngle={5.6}
         axialTilt={[0.08, 0, 0.44]}
-        glowColor="#E07244"
-        speedMultiplier={speedMultiplier}
+        atmoColor="#FF7A5A"
+        atmoStrength={0.38}
+        orbitTint="#FF5C8D"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
-      {/* Main Asteroid Belt */}
-      <AsteroidBelt inner={2.9} outer={3.2} count={850} speedMultiplier={speedMultiplier} />
+      {/* 3D Instanced Rocky Asteroid Belt */}
+      <InstancedAsteroidBelt inner={2.92} outer={3.26} count={380} speedRef={speedRef} />
 
       {/* 5. Jupiter */}
-      <OrbitingSystemPlanet
+      <OrbitingHeroPlanet
         planet="jupiter"
-        orbitRadius={3.72}
-        size={0.44}
-        orbitSpeed={0.2}
+        orbitRadius={3.78}
+        size={0.45}
+        orbitSpeed={0.22}
         spinSpeed={0.95}
-        initialAngle={1.25}
+        initialAngle={1.35}
         axialTilt={[0.04, 0, 0.05]}
-        glowColor="#D9A77A"
-        speedMultiplier={speedMultiplier}
+        atmoColor="#FFAB73"
+        atmoStrength={0.28}
+        orbitTint="#FF8C42"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
-      {/* 6. Saturn + Cassini Rings */}
-      <OrbitingSystemPlanet
+      {/* 6. Saturn + Real Shadowed Cassini Rings */}
+      <OrbitingHeroPlanet
         planet="saturn"
-        orbitRadius={4.72}
+        orbitRadius={4.78}
         size={0.36}
-        orbitSpeed={0.145}
+        orbitSpeed={0.155}
         spinSpeed={0.82}
-        initialAngle={3.45}
-        axialTilt={[0.22, 0, -0.46]}
-        glowColor="#E6C994"
-        ring={{ variant: 'saturn', inner: 1.32, outer: 2.32, opacity: 0.94 }}
-        speedMultiplier={speedMultiplier}
+        initialAngle={3.65}
+        axialTilt={[0.24, 0, -0.46]}
+        atmoColor="#FFD24C"
+        atmoStrength={0.32}
+        ring={{ variant: 'saturn', inner: 1.32, outer: 2.34 }}
+        orbitTint="#FFD24C"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
-      {/* 7. Uranus (98° axial tilt + faint ice ring) */}
-      <OrbitingSystemPlanet
+      {/* 7. Uranus (98° axial tilt + vertical ice ring) */}
+      <OrbitingHeroPlanet
         planet="uranus"
-        orbitRadius={5.58}
+        orbitRadius={5.64}
         size={0.24}
-        orbitSpeed={0.105}
+        orbitSpeed={0.11}
         spinSpeed={-0.6}
-        initialAngle={5.05}
-        axialTilt={[0.1, 0, 1.45]}
-        glowColor="#8BE6F0"
-        ring={{ variant: 'uranus', inner: 1.35, outer: 1.72, opacity: 0.55 }}
-        speedMultiplier={speedMultiplier}
+        initialAngle={5.1}
+        axialTilt={[0.1, 0, 1.48]}
+        atmoColor="#38F2D6"
+        atmoStrength={0.48}
+        ring={{ variant: 'uranus', inner: 1.38, outer: 1.76 }}
+        orbitTint="#38F2D6"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
 
-      {/* 8. Neptune */}
-      <OrbitingSystemPlanet
+      {/* 8. Neptune + Adams Ring */}
+      <OrbitingHeroPlanet
         planet="neptune"
-        orbitRadius={6.28}
-        size={0.23}
-        orbitSpeed={0.082}
+        orbitRadius={6.34}
+        size={0.235}
+        orbitSpeed={0.088}
         spinSpeed={0.62}
-        initialAngle={2.05}
+        initialAngle={2.2}
         axialTilt={[0.12, 0, 0.48]}
-        glowColor="#4B8BFF"
-        ring={{ variant: 'neptune', inner: 1.38, outer: 1.72, opacity: 0.48 }}
-        speedMultiplier={speedMultiplier}
+        atmoColor="#769CFF"
+        atmoStrength={0.58}
+        ring={{ variant: 'neptune', inner: 1.4, outer: 1.74 }}
+        orbitTint="#9B87FF"
+        sunRef={sunMeshRef}
+        speedRef={speedRef}
       />
     </group>
   );
 };
 
-// Close-up showcase planet for each portfolio section as the visitor scrolls
-const CloseUpPlanet = ({
+// ============================================================================
+// CLOSE-UP STATION PLANET WITH SUBTLE ORBITAL FLOAT & TELEMETRY RING
+// ============================================================================
+const StationPlanet = ({
   position,
-  radius = 1.3,
-  planet = 'earth',
-  glowColor = '#4BA3FF',
-  glowOpacity = 0.16,
-  axialTilt = [0, 0, 0.2],
+  planet,
+  radius,
+  axialTilt,
+  atmoColor,
+  atmoStrength,
   ring = null,
+  hasClouds = false,
   moon = null,
-  rotationSpeed = 0.14,
-  bumpScale = 0.03,
+  spinSpeed = 0.14,
+  lightDir = [0.8, 0.35, 0.65],
+  orbitalHaloColor = '#FFD24C',
 }) => {
-  const sphereRef = useRef();
-  const cloudRef = useRef();
-  const moonPivotRef = useRef();
+  const floatRef = useRef();
 
-  const { map, bumpMap, cloudMap } = useMemo(() => getRealPlanetMaps(planet), [planet]);
-  const moonMaps = useMemo(
-    () => (moon?.realisticMoon ? getRealPlanetMaps('moon') : null),
-    [moon]
-  );
-  const ringData = useMemo(() => {
-    if (!ring) return null;
-    return {
-      geom: createRadialRingGeometry(radius * ring.inner, radius * ring.outer, 128),
-      tex: getRealisticRingTexture(ring.variant),
-    };
-  }, [ring, radius]);
-
-  useFrame((_, delta) => {
-    if (sphereRef.current) sphereRef.current.rotation.y += delta * rotationSpeed;
-    if (cloudRef.current) cloudRef.current.rotation.y += delta * (rotationSpeed * 1.38);
-    if (moonPivotRef.current) moonPivotRef.current.rotation.y += delta * (moon?.speed || 0.42);
+  useFrame((state) => {
+    if (floatRef.current) {
+      floatRef.current.position.y = position[1] + Math.sin(state.clock.elapsedTime * 0.7 + position[1]) * 0.14;
+    }
   });
 
   return (
-    <Float speed={1.2} rotationIntensity={0.12} floatIntensity={0.45}>
-      <group position={position}>
-        <group rotation={axialTilt}>
-          <mesh ref={sphereRef}>
-            <sphereGeometry args={[radius, 64, 64]} />
-            <meshStandardMaterial
-              map={map}
-              bumpMap={bumpMap}
-              bumpScale={bumpScale}
-              roughness={planet === 'earth' ? 0.62 : 0.85}
-              metalness={0.05}
-            />
-          </mesh>
+    <group ref={floatRef} position={position}>
+      <ShaderPlanet
+        planet={planet}
+        radius={radius}
+        segments={64}
+        spinSpeed={spinSpeed}
+        axialTilt={axialTilt}
+        atmoColor={atmoColor}
+        atmoStrength={atmoStrength}
+        ring={ring}
+        hasClouds={hasClouds}
+        moon={moon}
+        directionalLight={lightDir}
+      />
 
-          {cloudMap && (
-            <mesh ref={cloudRef} scale={1.016}>
-              <sphereGeometry args={[radius, 64, 64]} />
-              <meshStandardMaterial
-                map={cloudMap}
-                transparent
-                opacity={0.82}
-                roughness={0.9}
-                depthWrite={false}
-              />
-            </mesh>
-          )}
-
-          <mesh scale={1.07}>
-            <sphereGeometry args={[radius, 48, 48]} />
-            <meshBasicMaterial
-              color={glowColor}
-              transparent
-              opacity={glowOpacity}
-              side={THREE.BackSide}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </mesh>
-
-          <mesh scale={1.15}>
-            <sphereGeometry args={[radius, 32, 32]} />
-            <meshBasicMaterial
-              color={glowColor}
-              transparent
-              opacity={0.045}
-              side={THREE.BackSide}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </mesh>
-
-          {ringData && (
-            <mesh geometry={ringData.geom} rotation={[Math.PI / 2, 0, 0]}>
-              <meshStandardMaterial
-                map={ringData.tex}
-                transparent
-                opacity={ring.opacity ?? 0.92}
-                roughness={0.75}
-                side={THREE.DoubleSide}
-                depthWrite={false}
-              />
-            </mesh>
-          )}
-        </group>
-
-        {moon && (
-          <group ref={moonPivotRef} rotation={[0.18, 0, 0.12]}>
-            <mesh position={[radius * moon.distance, 0, 0]}>
-              <sphereGeometry args={[moon.radius, 32, 32]} />
-              {moonMaps ? (
-                <meshStandardMaterial
-                  map={moonMaps.map}
-                  bumpMap={moonMaps.bumpMap}
-                  bumpScale={0.02}
-                  roughness={0.92}
-                />
-              ) : (
-                <meshStandardMaterial color={moon.color} roughness={0.85} />
-              )}
-            </mesh>
-          </group>
-        )}
-      </group>
-    </Float>
+      {/* Ultra-delicate eightythree-style astronomical wireframe coordinate ring around each station planet */}
+      <mesh rotation={[Math.PI / 2.25, 0.18, 0.12]}>
+        <torusGeometry args={[radius * (ring ? 2.55 : 1.52), 0.004, 8, 128]} />
+        <meshBasicMaterial
+          color={orbitalHaloColor}
+          transparent
+          opacity={0.2}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
   );
 };
 
-export const ElementalUniverse = ({ interactiveSolarMode = false, solarSpeed = 1 }) => {
-  const galaxyRef = useRef();
-  const dustRef = useRef();
-  const controlsRef = useRef();
-  const { camera } = useThree();
+// ============================================================================
+// MAIN ELEMENTAL UNIVERSE — CONTINUOUS 3D STAGE + SMOOTH CAMERA + 3D PINS
+// ============================================================================
+export const ElementalUniverse = ({
+  scrollStateRef,
+  solarSpeedRef,
+  heroOrbitRef,
+  pointerNdcRef,
+  pinElementRef,
+  pinTitleRef,
+  pinSubRef,
+}) => {
+  const starfieldRef = useRef();
+  const candyDustRef = useRef();
+  const lastPinIdxRef = useRef(-1);
 
-  // When entering interactive Solar System mode, place camera at a majestic angled orbital overview
-  useEffect(() => {
-    if (interactiveSolarMode) {
-      camera.position.set(0, 4.4, 9.8);
-      camera.lookAt(0, 0, 0);
-      if (controlsRef.current) {
-        controlsRef.current.target.set(0, 0, 0);
-        controlsRef.current.update();
-      }
-    }
-  }, [interactiveSolarMode, camera]);
+  // Rich astronomical spectral starfield + subtle candy-gold stardust (pure deterministic PRNG)
+  const { starPos, starCol, dustPos, dustCol } = useMemo(() => {
+    let seed = 421337;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
 
-  const { positions, colors } = useMemo(() => {
-    const count = 7500;
+    const count = 5200;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
 
-    const palette = [
+    const spectral = [
       new THREE.Color('#FFFBF5'),
-      new THREE.Color('#FFE4B8'),
-      new THREE.Color('#FFB86B'),
-      new THREE.Color('#FF8C42'),
-      new THREE.Color('#CFE4FF'),
-      new THREE.Color('#A8C8FF'),
+      new THREE.Color('#FFF0A6'), // Candy Gold Star
+      new THREE.Color('#FFD24C'), // Rich Candy Gold
+      new THREE.Color('#CDE6FF'), // Blue-white O/B star
+      new THREE.Color('#FFC6D8'), // Soft Candy Rose dwarf
+      new THREE.Color('#A8E8FF'), // Candy Aqua star
     ];
 
     for (let i = 0; i < count; i++) {
-      const radius = 3.2 + Math.random() * 30;
-      const spinAngle = radius * 0.25;
-      const branchAngle = ((i % 4) * Math.PI * 2) / 4;
+      const r = 5.0 + rand() * 34;
+      const theta = rand() * Math.PI * 2;
+      pos[i * 3] = Math.cos(theta) * r;
+      pos[i * 3 + 1] = 8 - rand() * 64;
+      pos[i * 3 + 2] = Math.sin(theta) * r - 8;
 
-      const randomX = Math.pow(Math.random(), 2.5) * (Math.random() < 0.5 ? 1 : -1) * 5;
-      const randomY = (Math.random() - 0.5) * 44 - 11;
-      const randomZ = Math.pow(Math.random(), 2.5) * (Math.random() < 0.5 ? 1 : -1) * 5;
-
-      pos[i * 3] = Math.cos(branchAngle + spinAngle) * radius + randomX;
-      pos[i * 3 + 1] = randomY;
-      pos[i * 3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ - 6;
-
-      const c = palette[Math.floor(Math.random() * palette.length)];
+      const c = spectral[Math.floor(rand() * spectral.length)];
       col[i * 3] = c.r;
       col[i * 3 + 1] = c.g;
       col[i * 3 + 2] = c.b;
     }
-    return { positions: pos, colors: col };
+
+    const dCount = 520;
+    const dPos = new Float32Array(dCount * 3);
+    const dCol = new Float32Array(dCount * 3);
+    const candyNebula = [
+      new THREE.Color('#FFD24C'),
+      new THREE.Color('#FF8C42'),
+      new THREE.Color('#FF5C8D'),
+      new THREE.Color('#38F2D6'),
+      new THREE.Color('#9B87FF'),
+    ];
+    for (let i = 0; i < dCount; i++) {
+      dPos[i * 3] = (rand() - 0.5) * 22;
+      dPos[i * 3 + 1] = 4 - rand() * 58;
+      dPos[i * 3 + 2] = -2 - rand() * 14;
+      const c = candyNebula[i % candyNebula.length];
+      dCol[i * 3] = c.r;
+      dCol[i * 3 + 1] = c.g;
+      dCol[i * 3 + 2] = c.b;
+    }
+
+    return { starPos: pos, starCol: col, dustPos: dPos, dustCol: dCol };
   }, []);
 
   useFrame((state, delta) => {
-    if (galaxyRef.current) galaxyRef.current.rotation.y += delta * 0.02;
-    if (dustRef.current) dustRef.current.rotation.y -= delta * 0.01;
+    const dt = Math.min(delta, 0.05);
 
-    // In interactive 3D Solar System view, OrbitControls drives the camera
-    if (interactiveSolarMode) return;
+    if (starfieldRef.current) starfieldRef.current.rotation.y += dt * 0.012;
+    if (candyDustRef.current) candyDustRef.current.rotation.y -= dt * 0.008;
 
-    const maxScroll = Math.max(
-      1,
-      document.documentElement.scrollHeight - window.innerHeight
-    );
-    const scrollProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+    const ss = scrollStateRef.current;
+    // Frame-rate independent smooth damping between native scroll target and 3D camera
+    const prev = ss.current;
+    const ease = 1 - Math.exp(-7.2 * dt);
+    ss.current += (ss.target - ss.current) * ease;
+    if (Math.abs(ss.target - ss.current) < 0.00005) ss.current = ss.target;
 
-    const targetY = -scrollProgress * 26.0;
-    const targetX = state.pointer.x * 0.72 + Math.sin(scrollProgress * Math.PI * 3) * 0.35;
-    const targetZ = 6.5 - Math.sin(scrollProgress * Math.PI) * 0.55;
+    // Instantaneous smoothed orbital warp speed for HUD telemetry
+    const rawVel = Math.abs(ss.current - prev) / Math.max(dt, 0.008);
+    ss.velocity = THREE.MathUtils.lerp(ss.velocity, Math.min(1, rawVel * 2.2), 0.14);
 
-    state.camera.position.y = THREE.MathUtils.lerp(state.camera.position.y, targetY, 0.065);
-    state.camera.position.x = THREE.MathUtils.lerp(state.camera.position.x, targetX, 0.05);
-    state.camera.position.z = THREE.MathUtils.lerp(state.camera.position.z, targetZ, 0.05);
-    state.camera.lookAt(0, state.camera.position.y - 0.15, -2.5);
+    // Piecewise smoothstep camera interpolation across the 6 planetary stations
+    const totalSegs = UNIVERSE_STATIONS.length - 1;
+    const scaled = Math.max(0, Math.min(1, ss.current)) * totalSegs;
+    const segIdx = Math.min(totalSegs - 1, Math.floor(scaled));
+    const localT = scaled - segIdx;
+    // Smooth S-curve dwell near each planet & breezy warp through mid-transit!
+    const smoothT = localT * localT * (3 - 2 * localT);
+
+    const a = UNIVERSE_STATIONS[segIdx];
+    const b = UNIVERSE_STATIONS[segIdx + 1];
+
+    _tmpCam.lerpVectors(a.camPos, b.camPos, smoothT);
+    _tmpLook.lerpVectors(a.lookAt, b.lookAt, smoothT);
+
+    // Subtle cinematic Z pull-out arc during interplanetary flight
+    const transitArc = Math.sin(localT * Math.PI);
+    _tmpCam.z += transitArc * 1.65;
+    _tmpCam.x += transitArc * (segIdx % 2 === 0 ? -0.45 : 0.45);
+
+    // Gentle pointer parallax (eightythree-design.de feel, zero state updates)
+    const px = pointerNdcRef?.current?.x || 0;
+    const py = pointerNdcRef?.current?.y || 0;
+    _tmpCam.x += px * 0.42;
+    _tmpCam.y += py * 0.26;
+
+    state.camera.position.copy(_tmpCam);
+    state.camera.lookAt(_tmpLook);
+
+    // Project active planet's 3D callout pin into screen-space DOM without React re-renders
+    if (pinElementRef?.current) {
+      const nearestIdx = Math.round(scaled);
+      const distFromStation = Math.abs(scaled - nearestIdx);
+      const pinOpacity = Math.max(0, 1 - distFromStation * 3.2);
+      const st = UNIVERSE_STATIONS[nearestIdx];
+
+      if (pinOpacity > 0.02 && st) {
+        _tmpPinProj.copy(st.pinWorld).project(state.camera);
+        const halfW = state.size.width * 0.5;
+        const halfH = state.size.height * 0.5;
+        const sx = Math.max(96, Math.min(state.size.width - 230, _tmpPinProj.x * halfW + halfW));
+        const sy = Math.max(108, Math.min(state.size.height - 130, -_tmpPinProj.y * halfH + halfH));
+
+        pinElementRef.current.style.opacity = pinOpacity.toFixed(3);
+        pinElementRef.current.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+
+        if (lastPinIdxRef.current !== nearestIdx) {
+          lastPinIdxRef.current = nearestIdx;
+          if (pinTitleRef?.current) pinTitleRef.current.textContent = st.pinTitle;
+          if (pinSubRef?.current) pinSubRef.current.textContent = st.pinSub;
+        }
+      } else {
+        pinElementRef.current.style.opacity = '0';
+      }
+    }
   });
 
   return (
     <group>
-      <fog attach="fog" args={['#05040A', interactiveSolarMode ? 18 : 9, 44]} />
+      <fog attach="fog" args={['#07050E', 14, 48]} />
 
-      {/* Natural Astronomical Lighting Rig */}
-      <ambientLight intensity={0.34} color="#DCE6FF" />
-      <directionalLight position={[8, 6, 8]} intensity={2.2} color="#FFF4E0" />
-      <directionalLight position={[-7, -4, 3]} intensity={0.42} color="#FF8C42" />
+      {/* Subtle ambient + warm solar fill for 3D instanced asteroid belt */}
+      <ambientLight intensity={0.28} color="#DCE6FF" />
+      <directionalLight position={[8, 6, 8]} intensity={1.6} color="#FFF4D6" />
 
-      {/* Interactive 360° Orbit Controls when visitor enters 3D Solar System View */}
-      {interactiveSolarMode && (
-        <OrbitControls
-          ref={controlsRef}
-          enableDamping
-          dampingFactor={0.06}
-          enablePan={false}
-          minDistance={3.2}
-          maxDistance={20}
-          autoRotate
-          autoRotateSpeed={0.35}
-        />
-      )}
-
-      {/* Deep-Space Spiral Galaxy Starfield */}
-      <Points ref={galaxyRef} positions={positions} colors={colors} stride={3} frustumCulled={false}>
+      {/* Crisp Deep-Space Spectral Starfield */}
+      <Points ref={starfieldRef} positions={starPos} colors={starCol} stride={3} frustumCulled={false}>
         <PointMaterial
           transparent
           vertexColors
-          size={0.062}
+          size={0.072}
           sizeAttenuation
           depthWrite={false}
           blending={THREE.AdditiveBlending}
-          opacity={0.92}
+          opacity={0.9}
         />
       </Points>
 
-      <group ref={dustRef}>
-        <Sparkles count={180} scale={[24, 38, 18]} position={[0, -12, -3]} size={3.8} speed={0.25} opacity={0.42} color="#FFB84D" />
-        <Sparkles count={140} scale={[24, 38, 18]} position={[0, -12, -3]} size={3.0} speed={0.2} opacity={0.32} color="#FF6B1A" />
-        <Sparkles count={100} scale={[24, 38, 18]} position={[0, -12, -3]} size={2.6} speed={0.18} opacity={0.28} color="#CFE4FF" />
-      </group>
+      {/* Soft Candy-Golden & Candy Nebula Stardust */}
+      <Points ref={candyDustRef} positions={dustPos} colors={dustCol} stride={3} frustumCulled={false}>
+        <PointMaterial
+          transparent
+          vertexColors
+          size={0.14}
+          sizeAttenuation
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          opacity={0.34}
+        />
+      </Points>
 
-      {/* SECTOR 01 (HOME) & FULL INTERACTIVE MODE: Live Rotating Real-World 3D Solar System */}
-      <RealSolarSystem3D interactive={interactiveSolarMode} speedMultiplier={solarSpeed} />
+      {/* STATION 01 (HERO): INTEGRATED HYPER-REALISTIC 3D SOLAR SYSTEM */}
+      <HeroSolarSystem speedRef={solarSpeedRef} heroOrbitRef={heroOrbitRef} />
 
-      {/* Close-up Planetary Encounters along the Portfolio Scroll Path (hidden while exploring full Solar System) */}
-      {!interactiveSolarMode && (
-        <group>
-          {/* SECTOR 02 (ABOUT): EARTH + MOON */}
-          <CloseUpPlanet
-            position={[2.55, -5.6, -2.0]}
-            radius={1.36}
-            planet="earth"
-            glowColor="#4DA6FF"
-            glowOpacity={0.2}
-            axialTilt={[0.12, 0, 0.41]}
-            rotationSpeed={0.14}
-            bumpScale={0.035}
-            moon={{ radius: 0.28, distance: 1.95, realisticMoon: true, speed: 0.42 }}
-          />
+      {/* STATION 02 (ABOUT): CLOSE-UP EARTH + DRIFTING CLOUDS + NIGHT CITY LIGHTS + MOON */}
+      <StationPlanet
+        position={[1.95, -9.2, -0.8]}
+        planet="earth"
+        radius={1.52}
+        axialTilt={[0.14, 0, 0.41]}
+        atmoColor="#57B8FF"
+        atmoStrength={0.78}
+        hasClouds
+        spinSpeed={0.11}
+        lightDir={[0.78, 0.34, 0.56]}
+        orbitalHaloColor="#57B8FF"
+        moon={{ radius: 0.31, distance: 1.92, speed: 0.38 }}
+      />
 
-          {/* SECTOR 03 (SKILLS): SATURN + CASSINI RINGS */}
-          <CloseUpPlanet
-            position={[-2.65, -10.8, -2.3]}
-            radius={1.3}
-            planet="saturn"
-            glowColor="#E6C994"
-            glowOpacity={0.12}
-            axialTilt={[0.42, 0, -0.35]}
-            rotationSpeed={0.18}
-            bumpScale={0.01}
-            ring={{ variant: 'saturn', inner: 1.32, outer: 2.38, opacity: 0.94 }}
-          />
+      {/* STATION 03 (SKILLS): CLOSE-UP SATURN + REAL SHADOWED CASSINI RINGS */}
+      <StationPlanet
+        position={[-2.05, -18.5, -0.9]}
+        planet="saturn"
+        radius={1.36}
+        axialTilt={[0.38, 0, -0.34]}
+        atmoColor="#FFD24C"
+        atmoStrength={0.44}
+        ring={{ variant: 'saturn', inner: 1.32, outer: 2.38 }}
+        spinSpeed={0.15}
+        lightDir={[-0.72, 0.42, 0.62]}
+        orbitalHaloColor="#FFD24C"
+      />
 
-          {/* SECTOR 04 (PROJECTS): MARS */}
-          <CloseUpPlanet
-            position={[2.65, -16.0, -2.1]}
-            radius={1.32}
-            planet="mars"
-            glowColor="#E07244"
-            glowOpacity={0.16}
-            axialTilt={[0.18, 0, 0.44]}
-            rotationSpeed={0.15}
-            bumpScale={0.045}
-            moon={{ radius: 0.14, distance: 1.85, color: '#9C8A7E', speed: 0.72 }}
-          />
+      {/* STATION 04 (PROJECTS): CLOSE-UP MARS + CRATERED TERRAIN + PHOBOS */}
+      <StationPlanet
+        position={[1.98, -27.8, -0.8]}
+        planet="mars"
+        radius={1.48}
+        axialTilt={[0.18, 0, 0.44]}
+        atmoColor="#FF6E6B"
+        atmoStrength={0.46}
+        spinSpeed={0.13}
+        lightDir={[0.82, 0.32, 0.54]}
+        orbitalHaloColor="#FF5C8D"
+        moon={{ radius: 0.16, distance: 1.82, speed: 0.68 }}
+      />
 
-          {/* SECTOR 05 (ARTICLES): JUPITER + GREAT RED SPOT */}
-          <CloseUpPlanet
-            position={[-2.55, -21.0, -2.1]}
-            radius={1.48}
-            planet="jupiter"
-            glowColor="#D9A77A"
-            glowOpacity={0.12}
-            axialTilt={[0.08, 0, -0.06]}
-            rotationSpeed={0.22}
-            bumpScale={0.012}
-            moon={{ radius: 0.19, distance: 1.9, color: '#DDD4C6', speed: 0.52 }}
-          />
+      {/* STATION 05 (ARTICLES): CLOSE-UP JUPITER + GREAT RED SPOT + EUROPA */}
+      <StationPlanet
+        position={[-2.1, -37.2, -0.9]}
+        planet="jupiter"
+        radius={1.62}
+        axialTilt={[0.08, 0, -0.06]}
+        atmoColor="#FFAB73"
+        atmoStrength={0.34}
+        spinSpeed={0.19}
+        lightDir={[-0.76, 0.35, 0.62]}
+        orbitalHaloColor="#FF8C42"
+        moon={{ radius: 0.22, distance: 1.85, speed: 0.52 }}
+      />
 
-          {/* SECTOR 06 (CONTACT): NEPTUNE + FAINT RING */}
-          <CloseUpPlanet
-            position={[2.25, -26.0, -1.9]}
-            radius={1.32}
-            planet="neptune"
-            glowColor="#4B8BFF"
-            glowOpacity={0.24}
-            axialTilt={[0.35, 0, 0.48]}
-            rotationSpeed={0.19}
-            bumpScale={0.01}
-            ring={{ variant: 'neptune', inner: 1.42, outer: 1.92, opacity: 0.7 }}
-          />
-        </group>
-      )}
+      {/* STATION 06 (CONTACT): CLOSE-UP NEPTUNE + METHANE STREAKS + ADAMS RING + TRITON */}
+      <StationPlanet
+        position={[-1.85, -46.5, -0.8]}
+        planet="neptune"
+        radius={1.48}
+        axialTilt={[0.32, 0, 0.46]}
+        atmoColor="#8C7BFF"
+        atmoStrength={0.72}
+        ring={{ variant: 'neptune', inner: 1.4, outer: 1.92 }}
+        spinSpeed={0.16}
+        lightDir={[-0.7, 0.38, 0.66]}
+        orbitalHaloColor="#9B87FF"
+        moon={{ radius: 0.2, distance: 2.02, speed: -0.45 }}
+      />
     </group>
   );
 };

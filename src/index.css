@@ -1,76 +1,176 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Grotesk:wght@300;400;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-    background-color: #05040A;
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #07050E;
+    color: #FFF9F2;
+    /* overflow-x: clip avoids the dual-scroll-container trap caused by overflow-x: hidden on body */
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-canvas text-text-main font-sans antialiased selection:bg-cosmic-orange/40 selection:text-white overflow-x-hidden;
+    @apply bg-canvas text-text-main font-sans selection:bg-candy-gold/35 selection:text-white;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-display tracking-tight;
   }
 
-  /* Custom sleek solar scrollbar */
+  /* Custom sleek candy-golden scrollbar */
   ::-webkit-scrollbar {
-    width: 7px;
+    width: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #05040A;
+    background: #07050E;
   }
   ::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, #FF6B1A, #FF3D5A);
+    background: linear-gradient(180deg, #FFD24C 0%, #FF8C42 52%, #FF5C8D 100%);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, #FFB84D, #FF6B1A);
+    background: linear-gradient(180deg, #FFF0A6 0%, #FFD24C 55%, #FF8C42 100%);
   }
+
+  :focus-visible {
+    outline: 2px solid #FFD24C;
+    outline-offset: 3px;
+  }
+}
+
+/* kyh.io dual-layer horizontal wipe link micro-interaction */
+.kyh-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border-bottom: 1px dotted rgba(255, 210, 76, 0.55);
+  color: #FFD24C;
+  transition: color 0.3s ease;
+}
+
+.kyh-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, #FFF0A6, #FFD24C, #FF5C8D);
+  transform: translateX(-105%);
+  transition: transform 0.42s cubic-bezier(0.7, 0, 0.3, 1);
+  pointer-events: none;
+}
+
+.kyh-link:hover {
+  color: #FFF9F2;
+  border-bottom-color: rgba(255, 240, 166, 0.9);
+}
+
+.kyh-link:hover::after {
+  transform: translateX(105%);
+}
+
+/* kyh.io speech bubble spring pop */
+@keyframes kyhBubblePop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0px) scale(1);
+  }
+}
+
+.kyh-speech-bubble {
+  animation: kyhBubblePop 220ms cubic-bezier(0.3, 1.6, 0.6, 1) forwards;
+}
+
+@keyframes caretBlink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.kyh-caret {
+  animation: caretBlink 0.95s steps(1, end) infinite;
 }
 
 @layer utilities {
   .glass-panel {
-    @apply bg-surface backdrop-blur-[18px] border border-border;
+    @apply bg-surface backdrop-blur-[14px] border border-candy-gold/25;
+  }
+
+  .text-candy-gold-gradient {
+    background: linear-gradient(135deg, #FFF7CC 0%, #FFD24C 42%, #FF8C42 78%, #FF5C8D 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
 
   .text-solar-gradient {
-    background: linear-gradient(135deg, #FFF5EB 0%, #FFB84D 45%, #FF6B1A 85%, #FF3D5A 100%);
+    background: linear-gradient(135deg, #FFF7CC 0%, #FFD24C 44%, #FF8C42 80%, #FF5C8D 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
 
   .text-ember-gradient {
-    background: linear-gradient(90deg, #FFB84D 0%, #FF6B1A 55%, #FF3D5A 100%);
+    background: linear-gradient(90deg, #FFF0A6 0%, #FFD24C 45%, #FF8C42 78%, #FF5C8D 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
 
+  .bg-candy-gold-gradient {
+    background: linear-gradient(135deg, #FFE175 0%, #FFD24C 45%, #FF9B42 100%);
+  }
+
   .bg-solar-gradient {
-    background: linear-gradient(135deg, #FF6B1A 0%, #FF3D5A 100%);
+    background: linear-gradient(135deg, #FFD24C 0%, #FF8C42 52%, #FF5C8D 100%);
   }
 
-  .solar-ring-glow {
-    box-shadow: 0 0 28px rgba(255, 107, 26, 0.35), inset 0 0 18px rgba(255, 184, 77, 0.12);
+  .scrim-left {
+    background:
+      linear-gradient(90deg, rgba(7, 5, 14, 0.92) 0%, rgba(7, 5, 14, 0.72) 40%, rgba(7, 5, 14, 0) 68%),
+      linear-gradient(0deg, rgba(7, 5, 14, 0.82) 0%, rgba(7, 5, 14, 0) 48%);
   }
 
-  /* Subtle cosmic film grain */
-  .bg-noise {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.04'/%3E%3C/svg%3E");
+  .scrim-right {
+    background:
+      linear-gradient(270deg, rgba(7, 5, 14, 0.92) 0%, rgba(7, 5, 14, 0.72) 42%, rgba(7, 5, 14, 0) 70%),
+      linear-gradient(0deg, rgba(7, 5, 14, 0.82) 0%, rgba(7, 5, 14, 0) 48%);
   }
 
-  .perspective-1400 {
-    perspective: 1400px;
+  .scrim-hero {
+    background:
+      linear-gradient(90deg, rgba(7, 5, 14, 0.84) 0%, rgba(7, 5, 14, 0.44) 38%, rgba(7, 5, 14, 0) 64%),
+      linear-gradient(0deg, rgba(7, 5, 14, 0.84) 0%, rgba(7, 5, 14, 0) 42%);
   }
 
-  .preserve-3d {
-    transform-style: preserve-3d;
+  .split-flap-cell {
+    background: linear-gradient(180deg, rgba(28, 22, 42, 0.95) 0%, rgba(17, 13, 27, 0.98) 49%, rgba(8, 6, 14, 0.98) 51%, rgba(20, 15, 32, 0.95) 100%);
+    border: 1px solid rgba(255, 210, 76, 0.22);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 166, 0.14), 0 2px 6px rgba(0, 0, 0, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
