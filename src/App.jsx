@@ -228,6 +228,7 @@ export default function App() {
   const pointerNdcRef = useRef({ x: -0.42, y: 0.22 });
   const bubblePulseRef = useRef({ count: 0 });
   const letterTargetsRef = useRef({ version: 0, points: [] });
+  const revealElRef = useRef(null);
   const maxScrollRef = useRef(1);
   const stationScrollYRef = useRef([]);
   const activeIdxRef = useRef(0);
@@ -404,6 +405,7 @@ export default function App() {
               pointerNdcRef={pointerNdcRef}
               bubblePulseRef={bubblePulseRef}
               letterTargetsRef={letterTargetsRef}
+              revealElRef={revealElRef}
               pinElementRef={pinElementRef}
               pinTitleRef={pinTitleRef}
               pinSubRef={pinSubRef}
@@ -486,6 +488,7 @@ export default function App() {
             <AtomicNameReveal
               active={activeIndex === 0}
               letterTargetsRef={letterTargetsRef}
+              revealElRef={revealElRef}
               onPulseBubbles={() => {
                 bubblePulseRef.current.count += 1;
               }}

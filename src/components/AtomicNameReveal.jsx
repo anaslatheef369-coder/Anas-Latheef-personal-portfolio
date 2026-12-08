@@ -1,17 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 // ============================================================================
-// RAZOR-SHARP ALL-CAPS "ANAS LATHEEF" HERO TITLE
-// - Samples exact screen-space NDC stroke coordinates of "ANAS" & "LATHEEF"
-//   so the 460 GPU 3D WebGL iridescent atomic spheres spread wide on load,
-//   combine directly into the exact letter shapes, and then dissolve away cleanly!
-// - After combining, "ANAS LATHEEF" stays 100% crisp, clear, and unobstructed.
+// RAZOR-SHARP ALL-CAPS "ANAS LATHEEF" HERO TITLE (ZERO BLUR!)
+// - Samples 1,100 dense high-precision stroke points of "ANAS" & "LATHEEF"
+//   plus normalized X (0..1) so GPU 3D atomic beads assemble left-to-right
+//   and crystallize cleanly into solid crisp typography via a frame-locked clip-path wipe!
 // ============================================================================
-export const AtomicNameReveal = ({ active = true, letterTargetsRef, onPulseBubbles }) => {
-  const nameRef = useRef(null);
-  const [revealed, setRevealed] = useState(false);
+export const AtomicNameReveal = ({
+  active = true,
+  letterTargetsRef,
+  revealElRef,
+  onPulseBubbles,
+}) => {
+  const localRef = useRef(null);
 
-  // Measure rendered ALL CAPS "ANAS" / "LATHEEF" and emit normalized NDC letter target points to WebGL
+  const assignRef = (node) => {
+    localRef.current = node;
+    if (revealElRef) revealElRef.current = node;
+  };
+
+  // Sample exact high-density NDC stroke coordinates + horizontal normX (0..1) of rendered "ANAS" / "LATHEEF"
   useEffect(() => {
     let cancelled = false;
 
@@ -23,16 +31,16 @@ export const AtomicNameReveal = ({ active = true, letterTargetsRef, onPulseBubbl
       } catch {
         // Proceed with active fonts
       }
-      if (cancelled || !nameRef.current || !letterTargetsRef) return;
+      if (cancelled || !localRef.current || !letterTargetsRef) return;
 
-      const el = nameRef.current;
+      const el = localRef.current;
       const rect = el.getBoundingClientRect();
       const style = window.getComputedStyle(el);
       const fontSize = parseFloat(style.fontSize) || 88;
       const lineHeight = parseFloat(style.lineHeight) || fontSize * 0.88;
 
       const off = document.createElement('canvas');
-      off.width = Math.max(200, Math.ceil(rect.width) + 24);
+      off.width = Math.max(220, Math.ceil(rect.width) + 24);
       off.height = Math.max(100, Math.ceil(rect.height) + 24);
       const ctx = off.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
@@ -45,34 +53,45 @@ export const AtomicNameReveal = ({ active = true, letterTargetsRef, onPulseBubbl
       ctx.fillText('LATHEEF', 2, lineHeight + 2);
 
       const img = ctx.getImageData(0, 0, off.width, off.height).data;
-      const step = Math.max(4, Math.round(fontSize * 0.068));
+      const step = Math.max(3, Math.round(fontSize * 0.044));
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       const raw = [];
+      let minX = off.width;
+      let maxX = 1;
 
       for (let y = 0; y < off.height; y += step) {
         for (let x = 0; x < off.width; x += step) {
-          if (img[(y * off.width + x) * 4 + 3] > 118) {
-            const screenX = rect.left + x;
-            const screenY = rect.top + y;
-            raw.push({
-              ndcX: (screenX / vw) * 2 - 1,
-              ndcY: -(screenY / vh) * 2 + 1,
-            });
+          if (img[(y * off.width + x) * 4 + 3] > 125) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            raw.push({ x, y });
           }
         }
       }
 
-      // Evenly select up to 460 points covering every letter stroke uniformly
-      const maxPts = 460;
+      const spanX = Math.max(1, maxX - minX);
+      const maxPts = 1100;
       const points = [];
       if (raw.length > maxPts) {
         const stride = raw.length / maxPts;
         for (let i = 0; i < maxPts; i++) {
-          points.push(raw[Math.floor(i * stride)]);
+          const pt = raw[Math.floor(i * stride)];
+          points.push({
+            ndcX: ((rect.left + pt.x) / vw) * 2 - 1,
+            ndcY: -((rect.top + pt.y) / vh) * 2 + 1,
+            normX: (pt.x - minX) / spanX,
+          });
         }
       } else {
-        points.push(...raw);
+        for (let i = 0; i < raw.length; i++) {
+          const pt = raw[i];
+          points.push({
+            ndcX: ((rect.left + pt.x) / vw) * 2 - 1,
+            ndcY: -((rect.top + pt.y) / vh) * 2 + 1,
+            normX: (pt.x - minX) / spanX,
+          });
+        }
       }
 
       letterTargetsRef.current = {
@@ -95,23 +114,12 @@ export const AtomicNameReveal = ({ active = true, letterTargetsRef, onPulseBubbl
     };
   }, [letterTargetsRef]);
 
-  // Crystallize crisp ALL CAPS typography right as the 3D atomic spheres finish combining (~1.72s)
-  useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const id = window.setTimeout(() => setRevealed(true), prefersReduced ? 0 : 1720);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  // Track pointer for temrysh.com [data-lit] iridescent illumination across ALL CAPS typography
+  // Track pointer for crisp temrysh.com iridescent sheen across ALL CAPS typography
   useEffect(() => {
     if (!active) return;
 
     const onPointerMove = (e) => {
-      const el = nameRef.current;
+      const el = localRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       el.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`);
@@ -123,26 +131,26 @@ export const AtomicNameReveal = ({ active = true, letterTargetsRef, onPulseBubbl
   }, [active]);
 
   const handleReplay = () => {
+    if (localRef.current) {
+      localRef.current.style.opacity = '0';
+      localRef.current.style.clipPath = 'inset(-8% 100% -8% -8%)';
+    }
     onPulseBubbles?.();
-    setRevealed(false);
-    window.setTimeout(() => setRevealed(true), 1720);
   };
 
   return (
     <div
       onClick={handleReplay}
-      title="Click to replay atomic combine animation"
+      title="Click to replay 3D atomic assembly"
       className="relative inline-block pointer-events-auto cursor-pointer select-none"
     >
       <h1
-        ref={nameRef}
-        className="temrysh-lit-name relative z-10 font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.88] text-[clamp(50px,7.2vw,108px)] transition-all duration-[850ms] ease-[cubic-bezier(0.16,0.8,0.2,1)]"
+        ref={assignRef}
+        className="temrysh-lit-name relative z-10 font-display font-extrabold uppercase tracking-[-0.02em] leading-[0.88] text-[clamp(50px,7.2vw,108px)] will-change-[clip-path,opacity]"
         style={{
-          opacity: revealed ? 1 : 0,
-          filter: revealed
-            ? 'blur(0px) drop-shadow(0 3px 10px rgba(3,5,14,0.96)) drop-shadow(0 8px 28px rgba(3,5,14,0.9))'
-            : 'blur(10px)',
-          transform: revealed ? 'translateY(0px) scale(1)' : 'translateY(4px) scale(0.985)',
+          opacity: 0,
+          clipPath: 'inset(-8% 100% -8% -8%)',
+          filter: 'drop-shadow(0 3px 12px rgba(3,5,14,0.92))',
         }}
       >
         <span className="block">ANAS</span>
