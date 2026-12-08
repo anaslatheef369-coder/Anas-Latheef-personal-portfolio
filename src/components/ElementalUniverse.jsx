@@ -523,16 +523,21 @@ void main() {
 }
 `;
 
-// 6. STUDIO-GRADE CRISP 3D GLASS/CRYSTAL ATOMIC SPHERES SHADER (OPAQUE, ZERO Z-SORT BLOTCHES!)
-const TEMRYSH_BUBBLE_VERTEX = /* glsl */ `
+// 6. PRECISION 3D BEVELED METALLIC/GLASS CUBE SHADER (Candy Gold + Aqua + Obsidian Facets)
+const CUBE_ASSEMBLY_VERTEX = /* glsl */ `
 attribute float aFlash;
+attribute float aTint;
+varying vec3 vLocalPos;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vViewDir;
 varying float vFlash;
+varying float vTint;
 
 void main() {
+  vLocalPos = position;
   vFlash = aFlash;
+  vTint = aTint;
   mat4 instMat = modelMatrix * instanceMatrix;
   vec4 wp = instMat * vec4(position, 1.0);
   vWorldPos = wp.xyz;
@@ -542,14 +547,16 @@ void main() {
 }
 `;
 
-const TEMRYSH_BUBBLE_FRAGMENT = /* glsl */ `
+const CUBE_ASSEMBLY_FRAGMENT = /* glsl */ `
 uniform vec3 uLightPos;
 uniform float uTime;
 
+varying vec3 vLocalPos;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vViewDir;
 varying float vFlash;
+varying float vTint;
 
 void main() {
   vec3 N = normalize(vWorldNormal);
@@ -560,47 +567,60 @@ void main() {
   float dist = length(Lvec);
   vec3 L = Lvec / max(dist, 0.0001);
 
-  float ndv = clamp(dot(N, V), 0.0, 1.0);
-  float ndl = max(dot(N, L), 0.0);
-  float fresnel = pow(1.0 - ndv, 2.8);
+  // Exact analytical distance to the 12 sharp beveled edges of the unit cube [-0.5, 0.5]
+  vec3 ap = abs(vLocalPos);
+  float max1 = max(ap.x, max(ap.y, ap.z));
+  float min1 = min(ap.x, min(ap.y, ap.z));
+  float mid1 = ap.x + ap.y + ap.z - max1 - min1; // 2nd largest coordinate -> 0.5 along every cube edge!
+  float edgeBevel = smoothstep(0.36, 0.475, mid1);
+  float outerRim  = smoothstep(0.445, 0.495, mid1);
 
-  // Studio environment reflection (overhead cool softbox + warm horizon bounce for gem-like crispness)
-  vec3 keyDir = normalize(vec3(-0.35, 0.72, 0.60));
-  vec3 rimDir = normalize(vec3(0.65, -0.25, 0.72));
-  float keySpec = pow(max(dot(R, keyDir), 0.0), 96.0);
-  float rimSpec = pow(max(dot(R, rimDir), 0.0), 42.0);
-  float lampSpec = pow(max(dot(R, L), 0.0), 72.0);
+  // Studio 3-point specular & directional lighting across crisp flat 3D cube faces
+  vec3 keyDir  = normalize(vec3(-0.42, 0.72, 0.65));
+  vec3 fillDir = normalize(vec3(0.75, -0.20, 0.58));
 
-  // Smooth sweeping lamp attenuation across the assembling 3D letters
-  float atten = 1.0 / (1.0 + 0.55 * dist * dist + 0.12 * dist * dist * dist);
-  float nearHeat = smoothstep(0.18, 0.78, atten);
-  float wrapDiff = clamp((dot(N, L) + 0.45) / 1.45, 0.0, 1.0);
+  float keyDiff  = max(dot(N, keyDir), 0.0);
+  float fillDiff = max(dot(N, fillDir), 0.0);
+  float lampDiff = max(dot(N, L), 0.0);
+  float atten    = 1.0 / (1.0 + 0.42 * dist * dist);
 
-  // Rich glossy obsidian-sapphire dark glass base (razor-sharp contrast against space)
-  vec3 baseGlass = mix(vec3(0.025, 0.045, 0.095), vec3(0.085, 0.165, 0.300), 0.5 + 0.5 * N.y);
+  float keySpec  = pow(max(dot(R, keyDir), 0.0), 48.0);
+  float lampSpec = pow(max(dot(R, L), 0.0), 64.0);
+  float fresnel  = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
 
-  // Iridescent thin-film candy palette: Aqua -> Candy Blue -> Coral-Orange -> Candy Gold
-  vec3 aquaRim   = vec3(0.32, 0.98, 0.88);
-  vec3 skyBlue   = vec3(0.34, 0.72, 1.00);
-  vec3 coralGlow = vec3(1.00, 0.44, 0.28);
-  vec3 candyGold = vec3(1.00, 0.84, 0.38);
+  // Signature Candy Golden + Aqua + Candy Tangerine accent per cube
+  vec3 cGold   = vec3(1.00, 0.82, 0.30);
+  vec3 cAqua   = vec3(0.24, 0.96, 0.88);
+  vec3 cOrange = vec3(1.00, 0.54, 0.24);
+  vec3 cSky    = vec3(0.36, 0.74, 1.00);
 
-  vec3 thinFilm = mix(aquaRim, skyBlue, smoothstep(0.06, 0.32, ndv));
-  thinFilm = mix(thinFilm, mix(coralGlow, candyGold, 0.35), smoothstep(0.34, 0.76, ndv) * (0.45 + 0.55 * nearHeat));
+  vec3 accent = vTint < 0.42
+    ? cGold
+    : vTint < 0.76
+      ? mix(cAqua, cSky, 0.45)
+      : cOrange;
 
-  // Crisp glossy diffuse & subsurface glow
-  vec3 bodyLit = thinFilm * (0.28 + 0.68 * wrapDiff) * (0.42 + atten * 0.95);
+  // Brushed dark obsidian-metallic cube face with clear directional facet separation (so 3D depth pops!)
+  vec3 faceDark = vec3(0.055, 0.075, 0.145);
+  vec3 faceMid  = mix(vec3(0.14, 0.21, 0.36), accent * 0.65, 0.28);
+  vec3 faceCol  = mix(faceDark, faceMid, keyDiff * 0.72 + fillDiff * 0.28);
 
-  // Sharp glass Fresnel rim + pinpoint studio specular glints
-  vec3 rimLight = mix(skyBlue, aquaRim, 0.55 + 0.45 * nearHeat) * fresnel * (0.65 + atten * 0.95);
-  vec3 specGlints = vec3(0.95, 0.99, 1.0) * (keySpec * 1.45 + lampSpec * (0.75 + atten * 1.15))
-                  + coralGlow * rimSpec * 0.45;
+  // Sweeping studio light catching the cube faces cleanly
+  faceCol += accent * lampDiff * atten * 0.78;
+  faceCol += vec3(0.96, 0.98, 1.0) * (keySpec * 0.55 + lampSpec * atten * 1.15);
 
-  // Crystallization flash right on the leading edge of the reveal sweep
-  vec3 flashCol = mix(aquaRim, vec3(1.0, 0.98, 0.92), 0.6) * vFlash * 1.35;
+  // Razor-sharp glowing metallic edge bevels defining every individual 3D cube clearly!
+  vec3 bevelCol = mix(accent, vec3(1.0, 0.96, 0.86), outerRim * 0.55);
+  vec3 col = mix(faceCol, bevelCol * (0.85 + 0.65 * atten + 0.35 * keyDiff), edgeBevel * 0.85);
 
-  vec3 col = baseGlass + bodyLit + rimLight + specGlints + flashCol;
-  // Clean ACES-like highlight roll-off so spheres sparkle like precision glass beads without muddying
+  // Subtle metallic Fresnel sheen on angled faces
+  col += accent * fresnel * 0.32;
+
+  // Crisp lock-in & flip-crystallization energy flash
+  vec3 flashHue = mix(cGold, vec3(1.0, 0.99, 0.95), 0.55);
+  col += flashHue * vFlash * (0.75 + edgeBevel * 0.85);
+
+  // Clean ACES filmic highlight roll-off
   col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
 
   gl_FragColor = vec4(col, 1.0);
@@ -1293,34 +1313,33 @@ const StationPlanet = ({
 };
 
 // ============================================================================
-// HERO OPENING 3D STUDIO-CRISP ATOMIC SPREAD -> LETTER-BY-LETTER COMBINE ->
-// FRAME-LOCKED LEFT-TO-RIGHT CLIP-PATH CRYSTALLIZATION INTO "ANAS LATHEEF"
-// - 1,100 high-resolution OPAQUE 3D glass/crystal micro-spheres (zero muddy alpha blotches!)
-// - Zero flat white billboard glare; pure per-pixel studio softbox + iridescent rim shading
-// - Frame-locked clip-path wipe reveals razor-sharp unblurred "ANAS LATHEEF" as each atom vanishes
+// HERO OPENING 3D BEVELED CUBE ASSEMBLY -> HOLD & GLINT -> 3D FLIP REVEAL INTO "ANAS LATHEEF"
+// - Exact orthogonal voxel grid matching rendered "ANAS" & "LATHEEF" strokes
+// - Cubes fly in from dramatic 3D Z-depth spinning on 3 axes (270° -> 0°), locking flush
+//   into a razor-sharp 3D metallic/glass cube sculpture of "ANAS LATHEEF"
+// - Frame-locked left-to-right 90° 3D cube flip-dissolve reveals razor-sharp ALL CAPS text!
 // ============================================================================
-const BUBBLE_COUNT = 1100;
+const MAX_CUBES = 900;
 const _bDummy = new THREE.Object3D();
 const _bUnproj = new THREE.Vector3();
+const _bUnproj2 = new THREE.Vector3();
 const _bRayDir = new THREE.Vector3();
 
-function createAtomicIntroPool() {
-  let seed = 884217;
+function createCubeIntroPool() {
+  let seed = 551923;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
   const arr = [];
-  for (let i = 0; i < BUBBLE_COUNT; i++) {
-    // Crisp 3D wide orbital spread across the Hero space
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    const spreadR = 2.2 + rand() * 3.8;
-
-    const sx = -2.0 + Math.sin(phi) * Math.cos(theta) * spreadR * 1.15;
-    const sy = 0.72 + Math.cos(phi) * spreadR * 0.78;
-    const sz = 1.0 + Math.sin(phi) * Math.sin(theta) * spreadR * 0.68;
+  for (let i = 0; i < MAX_CUBES; i++) {
+    // Dramatic 3D perspective launch scatter across X, Y, and deep Z (in front & behind plane)
+    const ang = rand() * Math.PI * 2;
+    const dist = 1.6 + rand() * 3.2;
+    const sx = -2.0 + Math.cos(ang) * dist * 1.15;
+    const sy = 0.72 + Math.sin(ang) * dist * 0.82;
+    const sz = -1.8 + rand() * 5.2;
 
     arr.push({
       sx,
@@ -1329,13 +1348,15 @@ function createAtomicIntroPool() {
       tx: -2.2,
       ty: 0.7,
       tz: 1.15,
-      normX: 0, // 0..1 across "ANAS LATHEEF" width for left-to-right assembly & crystallization wave
-      // Precision gem-crisp atomic sphere radius (tight enough to form razor-sharp letter strokes!)
-      radius: 0.017 + Math.pow(rand(), 1.5) * 0.019,
+      normX: 0,
+      normY: 0,
+      active: false,
+      // Starting 3D tumble angles (smoothly unwind to exact 0,0,0 flush lock!)
+      rotX0: (rand() < 0.5 ? 1 : -1) * (Math.PI * 1.2 + rand() * Math.PI * 1.4),
+      rotY0: (rand() < 0.5 ? 1 : -1) * (Math.PI * 1.4 + rand() * Math.PI * 1.4),
+      rotZ0: (rand() < 0.5 ? 1 : -1) * (Math.PI * 0.6 + rand() * Math.PI * 0.9),
       jitterDelay: rand() * 0.14,
-      swirlSign: rand() < 0.5 ? 1 : -1,
-      swirlAmp: 0.24 + rand() * 0.48,
-      phase: rand() * Math.PI * 2,
+      tint: rand(),
     });
   }
   return arr;
@@ -1345,41 +1366,52 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
   const meshRef = useRef();
   const geoRef = useRef();
   const matRef = useRef();
-  const spheresRef = useRef(null);
+  const cubesRef = useRef(null);
   const flashArrayRef = useRef(null);
+  const tintArrayRef = useRef(null);
+  const cubeSizeRef = useRef(0.055);
+  const activeCountRef = useRef(0);
   const startClockRef = useRef(null);
   const targetsBoundVersionRef = useRef(-1);
   const lastPulseRef = useRef(0);
-  const lightPosRef = useRef(new THREE.Vector3(-4.0, 1.0, 2.1));
+  const lightPosRef = useRef(new THREE.Vector3(-4.2, 1.1, 2.3));
 
-  const bubbleUniforms = useMemo(
+  const cubeUniforms = useMemo(
     () => ({
-      uLightPos: { value: new THREE.Vector3(-4.0, 1.0, 2.1) },
+      uLightPos: { value: new THREE.Vector3(-4.2, 1.1, 2.3) },
       uTime: { value: 0 },
     }),
     []
   );
 
-  // Attach per-instance aFlash attribute cleanly once geometry mounts
+  // Attach per-instance aFlash & aTint attributes cleanly once geometry mounts
   useEffect(() => {
     if (!geoRef.current) return;
-    const arr = new Float32Array(BUBBLE_COUNT);
-    flashArrayRef.current = arr;
-    geoRef.current.setAttribute('aFlash', new THREE.InstancedBufferAttribute(arr, 1));
+    if (!cubesRef.current) cubesRef.current = createCubeIntroPool();
+
+    const flashArr = new Float32Array(MAX_CUBES);
+    const tintArr = new Float32Array(MAX_CUBES);
+    for (let i = 0; i < MAX_CUBES; i++) {
+      tintArr[i] = cubesRef.current[i].tint;
+    }
+    flashArrayRef.current = flashArr;
+    tintArrayRef.current = tintArr;
+    geoRef.current.setAttribute('aFlash', new THREE.InstancedBufferAttribute(flashArr, 1));
+    geoRef.current.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
   }, []);
 
   useFrame((state) => {
-    if (!spheresRef.current) {
-      spheresRef.current = createAtomicIntroPool();
+    if (!cubesRef.current) {
+      cubesRef.current = createCubeIntroPool();
     }
-    const spheres = spheresRef.current;
+    const cubes = cubesRef.current;
 
     const now = state.clock.elapsedTime;
     if (startClockRef.current === null) {
       startClockRef.current = now;
     }
 
-    // Replay crisp spread -> combine -> crystallize wave whenever user clicks "ANAS LATHEEF"
+    // Replay full 3D cube spin-lock & flip-reveal whenever user clicks "ANAS LATHEEF"
     if (bubblePulseRef?.current && bubblePulseRef.current.count !== lastPulseRef.current) {
       lastPulseRef.current = bubblePulseRef.current.count;
       startClockRef.current = now;
@@ -1392,8 +1424,8 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // 1. Completely finished OR scrolled past Hero -> hide all atoms, keep crisp typography 100% revealed!
-    if (prefersReduced || scrollStateRef.current.current > 0.16 || elapsed > 2.75) {
+    // 1. Completely finished OR scrolled past Hero -> hide all cubes, keep crisp typography 100% revealed!
+    if (prefersReduced || scrollStateRef.current.current > 0.16 || elapsed > 3.15) {
       if (meshRef.current) meshRef.current.visible = false;
       if (revealElRef?.current) {
         revealElRef.current.style.clipPath = 'inset(-8% -8% -8% -8%)';
@@ -1402,33 +1434,63 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       return;
     }
 
-    // 2. Unproject exact high-density NDC letter stroke points of "ANAS" & "LATHEEF" into 3D space
+    // 2. Unproject exact orthogonal voxel grid points of "ANAS" & "LATHEEF" + compute exact flush cube size
     const targetData = letterTargetsRef?.current;
     if (targetData && targetData.points.length > 0 && targetsBoundVersionRef.current !== targetData.version) {
       targetsBoundVersionRef.current = targetData.version;
       const pts = targetData.points;
+      const count = Math.min(MAX_CUBES, pts.length);
+      activeCountRef.current = count;
+
       const camPos = state.camera.position;
       const targetPlaneZ = 1.15;
 
-      for (let i = 0; i < BUBBLE_COUNT; i++) {
-        const pt = pts[i % pts.length];
-        _bUnproj.set(pt.ndcX, pt.ndcY, 0.5).unproject(state.camera);
-        _bRayDir.copy(_bUnproj).sub(camPos).normalize();
-        const distT = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
-        const s = spheres[i];
-        s.tx = camPos.x + _bRayDir.x * distT;
-        s.ty = camPos.y + _bRayDir.y * distT;
-        s.tz = targetPlaneZ + ((i % 5) - 2) * 0.012;
-        s.normX = pt.normX; // 0 (left of A/L) -> 1 (right of F)
+      // Exact world-space width of one voxel grid cell on z = targetPlaneZ (guarantees flush crisp tiling!)
+      const samplePt = pts[0];
+      _bUnproj.set(samplePt.ndcX, samplePt.ndcY, 0.5).unproject(state.camera);
+      _bRayDir.copy(_bUnproj).sub(camPos).normalize();
+      const d1 = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
+      const wx1 = camPos.x + _bRayDir.x * d1;
+
+      _bUnproj2.set(samplePt.ndcX + (targetData.cellNdcW || 0.014), samplePt.ndcY, 0.5).unproject(state.camera);
+      _bRayDir.copy(_bUnproj2).sub(camPos).normalize();
+      const d2 = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
+      const wx2 = camPos.x + _bRayDir.x * d2;
+
+      const cellWorld = Math.max(0.025, Math.min(0.11, Math.abs(wx2 - wx1)));
+      // 0.92 leaves a crisp 8% architectural seam so every single 3D beveled cube reads cleanly!
+      cubeSizeRef.current = cellWorld * 0.92;
+
+      for (let i = 0; i < MAX_CUBES; i++) {
+        const c = cubes[i];
+        if (i < count) {
+          const pt = pts[i];
+          _bUnproj.set(pt.ndcX, pt.ndcY, 0.5).unproject(state.camera);
+          _bRayDir.copy(_bUnproj).sub(camPos).normalize();
+          const distT = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
+          c.tx = camPos.x + _bRayDir.x * distT;
+          c.ty = camPos.y + _bRayDir.y * distT;
+          c.tz = targetPlaneZ;
+          c.normX = pt.normX;
+          c.normY = pt.normY;
+          c.active = true;
+        } else {
+          c.active = false;
+        }
       }
     }
 
+    const activeCount = activeCountRef.current;
+    if (activeCount === 0) return;
+
     if (meshRef.current) meshRef.current.visible = true;
 
-    // 3. Frame-locked left-to-right crystallization wavefront (1.62s -> 2.52s)
-    // Wave moves from -0.10 to +1.15 across the horizontal span of "ANAS LATHEEF"
-    const waveProgress = (elapsed - 1.62) / 0.86;
-    const clipRevealPct = Math.max(0, Math.min(1, waveProgress));
+    // 3. Timeline:
+    //    0.00s - 1.55s : Cubes sweep from 3D space spinning (270°->0°) and snap-lock into crisp 3D "ANAS LATHEEF"
+    //    1.55s - 2.00s : Heroic gleaming 3D cube sculpture hold while studio key light sweeps across the facets!
+    //    1.95s - 2.90s : Frame-locked left-to-right 90° 3D cube flip-out revealing razor-sharp ALL CAPS typography!
+    const flipWave = (elapsed - 1.95) / 0.88;
+    const clipRevealPct = Math.max(0, Math.min(1, flipWave));
 
     if (revealElRef?.current) {
       if (clipRevealPct <= 0.001) {
@@ -1444,13 +1506,13 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       }
     }
 
-    // Smooth virtual studio point light tracking the assembling & crystallizing wavefront (no flat glare plane!)
-    const lightT = Math.max(0, Math.min(1, elapsed / 2.45));
-    const smoothLight = lightT * lightT * (3 - 2 * lightT);
+    // Sweeping studio light tracks both the assembly glint AND the crystallization wave
+    const sweepT = Math.max(0, Math.min(1, (elapsed - 0.3) / 2.35));
+    const smoothSweep = sweepT * sweepT * (3 - 2 * sweepT);
     lightPosRef.current.set(
-      THREE.MathUtils.lerp(-4.2, -0.35, smoothLight),
-      0.95 + Math.sin(smoothLight * Math.PI) * 0.4,
-      2.15
+      THREE.MathUtils.lerp(-4.3, -0.25, smoothSweep),
+      1.1 + Math.sin(smoothSweep * Math.PI) * 0.45,
+      2.35
     );
 
     if (matRef.current) {
@@ -1458,54 +1520,77 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       matRef.current.uniforms.uTime.value = now;
     }
 
-    // 4. Update all 1,100 precision 3D glass atomic spheres (spread -> crisp letter assembly -> wave dissolve)
+    // 4. Update every active 3D cube matrix (position, 3D tumble -> flush lock -> 90° flip-out)
     const mesh = meshRef.current;
     const flashArr = flashArrayRef.current;
+    const baseSize = cubeSizeRef.current;
     if (!mesh) return;
 
-    for (let i = 0; i < BUBBLE_COUNT; i++) {
-      const s = spheres[i];
+    for (let i = 0; i < MAX_CUBES; i++) {
+      const c = cubes[i];
+      if (!c.active) {
+        _bDummy.position.set(0, 0, -50);
+        _bDummy.scale.setScalar(0);
+        _bDummy.updateMatrix();
+        mesh.setMatrixAt(i, _bDummy.matrix);
+        continue;
+      }
 
-      // Staggered left-to-right magnetic assembly (letters A -> S and L -> F lock crisply in order!)
-      const startDelay = s.normX * 0.32 + s.jitterDelay;
-      const rawT = Math.max(0, Math.min(1, (elapsed - startDelay) / 1.12));
+      // Diagonal left-to-right staggered arrival (0.0s .. 1.48s)
+      const arriveDelay = c.normX * 0.34 + c.normY * 0.08 + c.jitterDelay;
+      const arriveT = Math.max(0, Math.min(1, (elapsed - arriveDelay) / 1.05));
+      // Crisp exponential-out magnetic lock-in
+      const easeIn = 1 - Math.pow(1 - arriveT, 4);
 
-      // Silky Quintic Out-Back-free precision ease (zero sloppy wobble, crisp magnetic snap!)
-      const ease = 1 - Math.pow(1 - rawT, 4);
+      const px = THREE.MathUtils.lerp(c.sx, c.tx, easeIn);
+      const py = THREE.MathUtils.lerp(c.sy, c.ty, easeIn);
+      let pz = THREE.MathUtils.lerp(c.sz, c.tz, easeIn);
 
-      const arc = Math.sin(rawT * Math.PI);
-      const swirlX = Math.cos(elapsed * 2.8 + s.phase) * s.swirlAmp * arc * s.swirlSign;
-      const swirlY = Math.sin(elapsed * 2.6 + s.phase) * s.swirlAmp * 0.65 * arc;
-      const swirlZ = Math.sin(rawT * Math.PI) * 0.55 * s.swirlSign;
+      // Smooth 3D rotation unwinding to exact (0, 0, 0) flush grid alignment
+      let rx = c.rotX0 * (1 - easeIn);
+      let ry = c.rotY0 * (1 - easeIn);
+      const rz = c.rotZ0 * (1 - easeIn);
 
-      const px = THREE.MathUtils.lerp(s.sx, s.tx, ease) + swirlX;
-      const py = THREE.MathUtils.lerp(s.sy, s.ty, ease) + swirlY;
-      const pz = THREE.MathUtils.lerp(s.sz, s.tz, ease) + swirlZ;
+      // Subtle lock-in energy flash right as cube clicks into place (arriveT ~ 0.92..1.0)
+      let flashVal = arriveT > 0.82 && arriveT < 1.0 ? Math.sin(((arriveT - 0.82) / 0.18) * Math.PI) * 0.65 : 0;
 
-      // Exact frame-locked wave dissolve: right as the clip-path sweep crosses s.normX, flash & scale cleanly to 0!
-      const waveDist = waveProgress - s.normX;
-      let scaleMult = 1.0;
-      let flashVal = 0.0;
+      // Subtle breathing depth ripple during heroic 3D sculpture hold (1.5s .. 1.95s)
+      if (arriveT >= 1.0 && flipWave < 0.05) {
+        pz += Math.sin(elapsed * 5.0 - c.normX * 6.5) * 0.018;
+      }
 
-      if (waveDist > -0.08) {
-        // Brief diamond glint right before crystallizing into solid typography
-        if (waveDist < 0.04) {
-          const g = (waveDist + 0.08) / 0.12;
-          flashVal = g;
-          scaleMult = 1.0 + g * 0.22;
+      // Frame-locked 90° 3D cube flip-out wave revealing crisp ALL CAPS typography!
+      let sxScale = baseSize * (0.45 + 0.55 * easeIn);
+      let syScale = sxScale;
+      let szScale = baseSize * (1.25 - 0.35 * easeIn); // Extruded 3D thickness for bold architectural feel!
+
+      const waveDist = flipWave - c.normX;
+      if (waveDist > -0.09) {
+        if (waveDist < 0.03) {
+          // Diamond-gold bevel flash right before 3D flip
+          const pre = (waveDist + 0.09) / 0.12;
+          flashVal = Math.max(flashVal, pre * 1.15);
+          pz += pre * 0.08;
         } else {
-          // Crisp shrink to 0 right behind the clip-path frontier
-          const shrinkT = Math.min(1, (waveDist - 0.04) / 0.16);
-          const smoothShrink = shrinkT * shrinkT * (3 - 2 * shrinkT);
-          scaleMult = Math.max(0, (1 - smoothShrink) * 1.22);
-          flashVal = Math.max(0, 1 - shrinkT * 1.4);
+          // Snappy 90° architectural Y-axis flip + clean scale-down to 0
+          const flipT = Math.min(1, (waveDist - 0.03) / 0.17);
+          const smoothFlip = flipT * flipT * (3 - 2 * flipT);
+          ry += smoothFlip * (Math.PI * 0.65);
+          rx += smoothFlip * 0.35;
+          pz += Math.sin(smoothFlip * Math.PI) * 0.12;
+          const shrink = Math.max(0, 1 - smoothFlip);
+          sxScale *= shrink;
+          syScale *= shrink;
+          szScale *= shrink;
+          flashVal = Math.max(0, (1 - flipT) * 1.2);
         }
       }
 
       if (flashArr) flashArr[i] = flashVal;
 
       _bDummy.position.set(px, py, pz);
-      _bDummy.scale.setScalar(s.radius * scaleMult);
+      _bDummy.rotation.set(rx, ry, rz);
+      _bDummy.scale.set(sxScale, syScale, szScale);
       _bDummy.updateMatrix();
       mesh.setMatrixAt(i, _bDummy.matrix);
     }
@@ -1518,14 +1603,14 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
 
   return (
     <group>
-      {/* 1,100 Opaque High-Resolution 3D Studio-Lit Glass Atomic Spheres (zero alpha-sort blur!) */}
-      <instancedMesh ref={meshRef} args={[null, null, BUBBLE_COUNT]} frustumCulled={false}>
-        <sphereGeometry ref={geoRef} args={[1, 28, 28]} />
+      {/* Precision 3D Beveled Metallic/Glass Cubes assembling into ANAS LATHEEF & flipping cleanly into crisp typography */}
+      <instancedMesh ref={meshRef} args={[null, null, MAX_CUBES]} frustumCulled={false}>
+        <boxGeometry ref={geoRef} args={[1, 1, 1]} />
         <shaderMaterial
           ref={matRef}
-          vertexShader={TEMRYSH_BUBBLE_VERTEX}
-          fragmentShader={TEMRYSH_BUBBLE_FRAGMENT}
-          uniforms={bubbleUniforms}
+          vertexShader={CUBE_ASSEMBLY_VERTEX}
+          fragmentShader={CUBE_ASSEMBLY_FRAGMENT}
+          uniforms={cubeUniforms}
         />
       </instancedMesh>
     </group>

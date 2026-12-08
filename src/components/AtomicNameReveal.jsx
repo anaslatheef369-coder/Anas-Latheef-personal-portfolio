@@ -53,49 +53,48 @@ export const AtomicNameReveal = ({
       ctx.fillText('LATHEEF', 2, lineHeight + 2);
 
       const img = ctx.getImageData(0, 0, off.width, off.height).data;
-      const step = Math.max(3, Math.round(fontSize * 0.044));
+      // Strict orthogonal voxel grid so 3D beveled cubes lock flush edge-to-edge with crisp precision!
+      const step = Math.max(5, Math.round(fontSize * 0.088));
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       const raw = [];
       let minX = off.width;
       let maxX = 1;
+      let minY = off.height;
+      let maxY = 1;
 
-      for (let y = 0; y < off.height; y += step) {
-        for (let x = 0; x < off.width; x += step) {
-          if (img[(y * off.width + x) * 4 + 3] > 125) {
+      for (let y = Math.floor(step * 0.5); y < off.height; y += step) {
+        for (let x = Math.floor(step * 0.5); x < off.width; x += step) {
+          if (img[(y * off.width + x) * 4 + 3] > 120) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
             raw.push({ x, y });
           }
         }
       }
 
       const spanX = Math.max(1, maxX - minX);
-      const maxPts = 1100;
+      const spanY = Math.max(1, maxY - minY);
+      const maxPts = 900;
       const points = [];
-      if (raw.length > maxPts) {
-        const stride = raw.length / maxPts;
-        for (let i = 0; i < maxPts; i++) {
-          const pt = raw[Math.floor(i * stride)];
-          points.push({
-            ndcX: ((rect.left + pt.x) / vw) * 2 - 1,
-            ndcY: -((rect.top + pt.y) / vh) * 2 + 1,
-            normX: (pt.x - minX) / spanX,
-          });
-        }
-      } else {
-        for (let i = 0; i < raw.length; i++) {
-          const pt = raw[i];
-          points.push({
-            ndcX: ((rect.left + pt.x) / vw) * 2 - 1,
-            ndcY: -((rect.top + pt.y) / vh) * 2 + 1,
-            normX: (pt.x - minX) / spanX,
-          });
-        }
+      const stride = raw.length > maxPts ? raw.length / maxPts : 1;
+      const count = Math.min(maxPts, raw.length);
+
+      for (let i = 0; i < count; i++) {
+        const pt = raw[Math.floor(i * stride)];
+        points.push({
+          ndcX: ((rect.left + pt.x) / vw) * 2 - 1,
+          ndcY: -((rect.top + pt.y) / vh) * 2 + 1,
+          normX: (pt.x - minX) / spanX,
+          normY: (pt.y - minY) / spanY,
+        });
       }
 
       letterTargetsRef.current = {
         version: (letterTargetsRef.current?.version || 0) + 1,
+        cellNdcW: (step / vw) * 2,
         points,
       };
     };
