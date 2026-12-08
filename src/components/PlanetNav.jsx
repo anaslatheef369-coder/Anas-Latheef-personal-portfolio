@@ -147,7 +147,7 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation }) => 
 
                 {/* Monospace Station Label Below Node (desktop: all shown; mobile: active only) */}
                 <span
-                  className={`absolute top-[28px] whitespace-nowrap font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-300 ${
+                  className={`absolute top-[33px] whitespace-nowrap font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-300 ${
                     isActive
                       ? 'text-candy-goldLight font-semibold opacity-100'
                       : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'

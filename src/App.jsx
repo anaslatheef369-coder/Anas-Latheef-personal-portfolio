@@ -861,31 +861,12 @@ export default function App() {
       </div>
 
       {/* ====================================================================
-          LAYER 4 (z-50): FIXED TOP TELEMETRY BANNER (eightythree-design.de)
+          LAYER 4 (z-50): FIXED TOP TELEMETRY BANNER (right-aligned, clean top-left)
          ==================================================================== */}
       <header
         role="banner"
-        className="fixed top-0 left-0 right-0 z-50 px-[4vw] py-3.5 sm:py-4 flex items-center justify-between pointer-events-none gap-3"
+        className="fixed top-0 left-0 right-0 z-50 px-[4vw] py-3.5 sm:py-4 flex items-center justify-end pointer-events-none gap-3"
       >
-        {/* Left Brand Monogram */}
-        <button
-          type="button"
-          onClick={() => scrollToStation(0)}
-          className="pointer-events-auto inline-flex items-center gap-2.5 group focus:outline-none"
-        >
-          <span className="flex items-center justify-center w-8 h-8 rounded-[4px] border border-candy-gold/55 bg-[#120C20]/85 font-display font-black text-xs tracking-tight text-candy-gold shadow-[0_0_18px_rgba(255,210,76,0.28)] group-hover:bg-candy-gold group-hover:text-[#07050E] transition-colors">
-            AL
-          </span>
-          <span className="hidden sm:flex flex-col text-left leading-none">
-            <span className="font-mono text-[10px] font-semibold tracking-[0.22em] text-white uppercase">
-              Anas Latheef
-            </span>
-            <span className="font-mono text-[9px] tracking-[0.18em] text-candy-gold/80 uppercase mt-0.5">
-              Logistics · AI
-            </span>
-          </span>
-        </button>
-
         {/* Right Minimal Planet Status + Penguin/Antarctic Companion Switcher */}
         <div className="pointer-events-auto flex items-center rounded-full border border-candy-gold/25 bg-[#0D0818]/82 backdrop-blur-md divide-x divide-candy-gold/20 text-[10px] font-mono tracking-[0.16em] uppercase shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
           <div className="flex items-center gap-2 px-3 py-1.5">

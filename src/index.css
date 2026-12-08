@@ -107,23 +107,26 @@
   animation: caretBlink 0.95s steps(1, end) infinite;
 }
 
-/* temrysh.com cursor-lit iridescent typography (razor-sharp legibility + aqua/candy-blue/candy-orange light wash) */
+/* temrysh.com cursor-lit iridescent typography (razor-sharp legibility over smooth 3D glass bubbles) */
 .temrysh-lit-name {
-  --mx: 42%;
-  --my: 46%;
-  background-color: #FFF9F2;
+  --mx: 44%;
+  --my: 48%;
+  background-color: #FFFFFF;
   background-image: radial-gradient(
     circle 360px at var(--mx) var(--my),
     #FFFFFF 0%,
-    #88FFF7 16%,
-    #57B8FF 36%,
-    #FF9E54 58%,
-    #FFF7EA 84%
+    #B4FFF9 18%,
+    #7FD0FF 38%,
+    #FFB06B 60%,
+    #FFFDF8 84%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 6px 28px rgba(7, 5, 14, 0.92)) drop-shadow(0 0 18px rgba(87, 184, 255, 0.24));
+  filter:
+    drop-shadow(0 2px 6px rgba(5, 4, 14, 0.96))
+    drop-shadow(0 6px 26px rgba(5, 4, 14, 0.92))
+    drop-shadow(0 0 18px rgba(88, 255, 245, 0.25));
 }
 
 @keyframes temryshTitleReveal {
