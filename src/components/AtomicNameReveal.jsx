@@ -1,34 +1,123 @@
 import React, { useEffect, useRef, useCallback, useState } from 'react';
-import { Atom } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
-const CANDY_ATOM_COLORS = [
-  { r: 255, g: 247, b: 204 }, // Sugar Pearl Gold
-  { r: 255, g: 210, b: 76 },  // Candy Golden (weighted higher)
-  { r: 255, g: 210, b: 76 },  // Candy Golden
-  { r: 255, g: 162, b: 72 },  // Candy Tangerine
-  { r: 255, g: 92, b: 141 },  // Candy Strawberry
-  { r: 56, g: 242, b: 214 },  // Candy Mint
+// Glossy Aqua + Candy Blue + Candy Orange bubble color specs
+const BUBBLE_PALETTE = [
+  // Luminous Aqua (weighted strongly for signature aqua bubble look)
+  { fill: 'rgba(56, 242, 232, 0.28)', rim: '#58FFF5', glow: 'rgba(56, 242, 232, 0.65)', reflex: '#57B8FF' },
+  { fill: 'rgba(34, 224, 218, 0.30)', rim: '#7CFFF9', glow: 'rgba(88, 255, 245, 0.60)', reflex: '#FF9B42' },
+  // Candy Blue
+  { fill: 'rgba(87, 184, 255, 0.30)', rim: '#7FD0FF', glow: 'rgba(87, 184, 255, 0.68)', reflex: '#38F2E8' },
+  { fill: 'rgba(52, 148, 255, 0.32)', rim: '#57B8FF', glow: 'rgba(64, 165, 255, 0.65)', reflex: '#FFA85C' },
+  // Candy Orange
+  { fill: 'rgba(255, 140, 66, 0.32)', rim: '#FF9E54', glow: 'rgba(255, 140, 66, 0.68)', reflex: '#58FFF5' },
+  { fill: 'rgba(255, 166, 77, 0.30)', rim: '#FFB668', glow: 'rgba(255, 158, 84, 0.62)', reflex: '#57B8FF' },
 ];
+
+// Pre-render ultra-crisp glossy 3D bubble sprites once for silky 60fps rendering
+function createBubbleSprites() {
+  const size = 48;
+  const half = size / 2;
+  const radius = half - 5;
+
+  return BUBBLE_PALETTE.map((spec) => {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    if (!ctx) return c;
+
+    // 1. Soft outer luminescent halo
+    const aura = ctx.createRadialGradient(half, half, radius * 0.45, half, half, half);
+    aura.addColorStop(0, spec.fill);
+    aura.addColorStop(0.72, spec.glow);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(half, half, half, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Translucent glassy sphere interior (clear center -> colorful refracted rim)
+    const body = ctx.createRadialGradient(
+      half - radius * 0.25,
+      half - radius * 0.25,
+      radius * 0.08,
+      half,
+      half,
+      radius
+    );
+    body.addColorStop(0, 'rgba(240, 255, 255, 0.22)');
+    body.addColorStop(0.55, spec.fill);
+    body.addColorStop(0.86, spec.glow);
+    body.addColorStop(1, spec.rim);
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(half, half, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Iridescent counter-refraction crescent on lower-right edge (candy blue/orange/aqua sheen)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(half, half, radius - 1.5, 0.15, Math.PI * 0.72);
+    ctx.strokeStyle = spec.reflex;
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Crisp outer glassy bubble membrane
+    ctx.beginPath();
+    ctx.arc(half, half, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = spec.rim;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // 5. Sharp glossy specular catchlight (upper-left wet shine)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.beginPath();
+    ctx.ellipse(
+      half - radius * 0.34,
+      half - radius * 0.34,
+      radius * 0.28,
+      radius * 0.17,
+      -Math.PI / 4,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    // Secondary micro-sparkle dot
+    ctx.fillStyle = 'rgba(225, 255, 255, 0.78)';
+    ctx.beginPath();
+    ctx.arc(half - radius * 0.12, half - radius * 0.56, radius * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+
+    return c;
+  });
+}
 
 export const AtomicNameReveal = ({ active = true }) => {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
-  const atomsRef = useRef([]);
-  const phaseRef = useRef({ startTime: 0, settled: false, burstCount: 0 });
+  const spritesRef = useRef([]);
+  const bubblesRef = useRef([]);
+  const ambientBubblesRef = useRef([]);
+  const phaseRef = useRef({ startTime: 0, settled: false });
   const pointerRef = useRef({ x: -9999, y: -9999, inside: false });
   const rafRef = useRef(0);
   const [formed, setFormed] = useState(false);
 
-  const sampleAtoms = useCallback((width, height) => {
+  const sampleBubbles = useCallback((width, height) => {
     const off = document.createElement('canvas');
     off.width = Math.max(1, Math.floor(width));
     off.height = Math.max(1, Math.floor(height));
     const octx = off.getContext('2d', { willReadFrequently: true });
-    if (!octx) return [];
+    if (!octx) return { particles: [], ambient: [] };
 
     octx.clearRect(0, 0, off.width, off.height);
 
-    // Responsive bold editorial typography scaled precisely to container
+    // Responsive bold geometric display font for crisp bubbly letter silhouettes
     const fontSize = Math.max(36, Math.min(82, Math.floor(width * 0.148)));
     octx.font = `900 ${fontSize}px "Outfit", "Manrope", sans-serif`;
     octx.fillStyle = '#FFFFFF';
@@ -41,73 +130,79 @@ export const AtomicNameReveal = ({ active = true }) => {
     octx.fillText('LATHEEF', 6, line2Y);
 
     const img = octx.getImageData(0, 0, off.width, off.height).data;
-    // Adaptive grid step so total atom count stays crisp & fast (~650-950 atoms)
-    const step = width < 380 ? 3 : width < 520 ? 4 : 4;
-    const cx = width * 0.44;
-    const cy = height * 0.52;
+    // Slightly roomier step so every individual glossy aqua bubble reads unmistakably as a sphere!
+    const step = width < 380 ? 4 : 5;
     const particles = [];
 
     for (let y = 0; y < off.height; y += step) {
       for (let x = 0; x < off.width; x += step) {
         const alpha = img[(y * off.width + x) * 4 + 3];
         if (alpha > 118) {
-          const angle = Math.random() * Math.PI * 2;
-          const orbitR = 95 + Math.random() * Math.max(width * 0.52, 220);
-          const colorIdx =
-            Math.random() < 0.55
-              ? Math.floor(Math.random() * 3) // Candy gold/pearl bias for crisp name legibility
-              : Math.floor(Math.random() * CANDY_ATOM_COLORS.length);
-          const col = CANDY_ATOM_COLORS[colorIdx];
-          const delay = Math.random() * 0.45;
-          const tilt = (Math.random() - 0.5) * 0.65;
+          // Weighted mix: ~45% luminous aqua, ~30% candy blue, ~25% candy orange
+          const roll = Math.random();
+          let spriteIdx = 0;
+          if (roll < 0.25) spriteIdx = 0;       // Aqua 1
+          else if (roll < 0.45) spriteIdx = 1;  // Aqua 2
+          else if (roll < 0.62) spriteIdx = 2;  // Candy Blue 1
+          else if (roll < 0.76) spriteIdx = 3;  // Candy Blue 2
+          else if (roll < 0.90) spriteIdx = 4;  // Candy Orange 1
+          else spriteIdx = 5;                   // Candy Orange 2
+
+          // Start dispersed in buoyant rising streams below & around the canvas
+          const startX = x + (Math.random() - 0.5) * Math.max(180, width * 0.55);
+          const startY = height + 25 + Math.random() * 145;
 
           particles.push({
-            // Current position starts swirling in atomic orbital shell
-            x: cx + Math.cos(angle) * orbitR,
-            y: cy + Math.sin(angle) * orbitR * (0.48 + Math.abs(tilt)),
-            vx: (Math.random() - 0.5) * 4,
-            vy: (Math.random() - 0.5) * 4,
-            // Target letter pixel position
-            tx: x,
-            ty: y,
-            // Orbital start params for dramatic spiral-in phase
-            orbitAngle: angle,
-            orbitSpeed: (Math.random() < 0.5 ? 1 : -1) * (1.8 + Math.random() * 2.4),
-            orbitR,
-            orbitSquash: 0.45 + Math.random() * 0.38,
-            delay,
-            size: width < 420 ? 1.55 + Math.random() * 1.15 : 1.75 + Math.random() * 1.35,
-            col,
-            shimmerOffset: Math.random() * Math.PI * 2,
+            x: startX,
+            y: startY,
+            vx: (Math.random() - 0.5) * 3.5,
+            vy: -(2.5 + Math.random() * 4.5),
+            tx: x + (Math.random() - 0.5) * 1.1,
+            ty: y + (Math.random() - 0.5) * 1.1,
+            spriteIdx,
+            radius: width < 420 ? 2.8 + Math.random() * 1.9 : 3.2 + Math.random() * 2.3,
+            delay: Math.random() * 0.48,
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 1.8 + Math.random() * 2.2,
+            riseSpeed: 75 + Math.random() * 95,
           });
         }
       }
     }
 
-    return particles;
+    // Effervescent ambient micro-bubbles drifting gently upward through the name
+    const ambient = [];
+    for (let i = 0; i < 24; i++) {
+      ambient.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: 2.2 + Math.random() * 5.2,
+        vy: 14 + Math.random() * 26,
+        phase: Math.random() * Math.PI * 2,
+        spriteIdx: i % BUBBLE_PALETTE.length,
+        alpha: 0.28 + Math.random() * 0.4,
+      });
+    }
+
+    return { particles, ambient };
   }, []);
 
-  const triggerScatter = useCallback(() => {
+  const triggerSplash = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const cx = rect.width * 0.44;
-    const cy = rect.height * 0.52;
 
-    for (const a of atomsRef.current) {
+    for (const b of bubblesRef.current) {
       const ang = Math.random() * Math.PI * 2;
-      const r = 110 + Math.random() * Math.max(rect.width * 0.52, 220);
-      a.orbitAngle = ang;
-      a.orbitR = r;
-      a.x = cx + Math.cos(ang) * r;
-      a.y = cy + Math.sin(ang) * r * a.orbitSquash;
-      a.vx = Math.cos(ang) * 5.5;
-      a.vy = Math.sin(ang) * 5.5;
-      a.delay = Math.random() * 0.38;
+      const spd = 6 + Math.random() * 11;
+      b.vx = Math.cos(ang) * spd;
+      b.vy = Math.sin(ang) * spd - 4;
+      b.x = b.tx + Math.cos(ang) * (30 + Math.random() * 95);
+      b.y = Math.min(rect.height + 90, b.ty + 40 + Math.random() * 110);
+      b.delay = Math.random() * 0.36;
     }
     phaseRef.current.startTime = performance.now();
     phaseRef.current.settled = false;
-    phaseRef.current.burstCount += 1;
     setFormed(false);
   }, []);
 
@@ -116,9 +211,11 @@ export const AtomicNameReveal = ({ active = true }) => {
     const canvas = canvasRef.current;
     if (!container || !canvas) return;
 
+    if (spritesRef.current.length === 0) {
+      spritesRef.current = createBubbleSprites();
+    }
+
     let cancelled = false;
-    let width = 0;
-    let height = 0;
 
     const setup = async () => {
       try {
@@ -131,8 +228,8 @@ export const AtomicNameReveal = ({ active = true }) => {
       if (cancelled) return;
 
       const rect = container.getBoundingClientRect();
-      width = Math.max(260, Math.floor(rect.width));
-      height = Math.max(115, Math.floor(rect.height));
+      const width = Math.max(260, Math.floor(rect.width));
+      const height = Math.max(115, Math.floor(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       canvas.width = Math.floor(width * dpr);
@@ -143,7 +240,9 @@ export const AtomicNameReveal = ({ active = true }) => {
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      atomsRef.current = sampleAtoms(width, height);
+      const { particles, ambient } = sampleBubbles(width, height);
+      bubblesRef.current = particles;
+      ambientBubblesRef.current = ambient;
       phaseRef.current.startTime = performance.now();
       phaseRef.current.settled = false;
       setFormed(false);
@@ -163,7 +262,7 @@ export const AtomicNameReveal = ({ active = true }) => {
       window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', onResize);
     };
-  }, [sampleAtoms]);
+  }, [sampleBubbles]);
 
   useEffect(() => {
     if (!active) {
@@ -190,152 +289,127 @@ export const AtomicNameReveal = ({ active = true }) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = canvas.width / dpr;
       const height = canvas.height / dpr;
-      const cx = width * 0.42;
-      const cy = height * 0.52;
       const elapsed = (now - phaseRef.current.startTime) / 1000;
-      const atoms = atomsRef.current;
+      const sprites = spritesRef.current;
+      const bubbles = bubblesRef.current;
+      const ambient = ambientBubblesRef.current;
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Background Bohr Atomic Electron Orbital Ellipses (subtle, fading gracefully once formed)
-      const orbitOpacity = prefersReduced
-        ? 0.14
-        : elapsed < 1.9
-          ? 0.42
-          : Math.max(0.14, 0.42 - (elapsed - 1.9) * 0.22);
-
-      const rx = Math.min(width * 0.46, 230);
-      const ry = Math.min(height * 0.42, 68);
-      const ringSpecs = [
-        { tilt: -0.26, color: `rgba(255, 210, 76, ${orbitOpacity})`, speed: 1.5, dot: '#FFF0A6' },
-        { tilt: 0.28, color: `rgba(255, 92, 141, ${orbitOpacity * 0.85})`, speed: -1.9, dot: '#FF85A9' },
-        { tilt: 0.02, color: `rgba(56, 242, 214, ${orbitOpacity * 0.72})`, speed: 1.15, dot: '#38F2D6' },
-      ];
-
-      for (let i = 0; i < ringSpecs.length; i++) {
-        const rs = ringSpecs[i];
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rs.tilt + now * 0.00008 * (i % 2 === 0 ? 1 : -1));
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = rs.color;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Orbiting glowing electron on each Bohr shell
-        const ea = now * 0.0014 * rs.speed + i * 2.1;
-        const ex = Math.cos(ea) * rx;
-        const ey = Math.sin(ea) * ry;
-        ctx.beginPath();
-        ctx.arc(ex, ey, 2.7, 0, Math.PI * 2);
-        ctx.fillStyle = rs.dot;
-        ctx.shadowColor = rs.dot;
-        ctx.shadowBlur = 10;
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // 2. Quantum Energy Filaments linking coalescing atoms (peak visibility during coalescence!)
-      const linkAlpha = prefersReduced
+      // 1. Subtle expanding aqua/blue/orange water ripple rings during coalescence
+      const rippleAlpha = prefersReduced
         ? 0
-        : elapsed < 2.25
-          ? Math.sin(Math.min(1, elapsed / 2.25) * Math.PI) * 0.34
-          : 0;
+        : elapsed < 2.4
+          ? Math.sin(Math.min(1, elapsed / 2.4) * Math.PI) * 0.28
+          : 0.08;
 
-      if (linkAlpha > 0.02 && atoms.length > 0) {
-        ctx.lineWidth = 0.75;
-        ctx.strokeStyle = `rgba(255, 210, 76, ${linkAlpha.toFixed(3)})`;
-        ctx.beginPath();
-        const stride = Math.max(2, Math.floor(atoms.length / 110));
-        for (let i = 0; i < atoms.length - stride; i += stride) {
-          const a = atoms[i];
-          const b = atoms[i + stride];
-          const dx = a.x - b.x;
-          const dy = a.y - b.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < 2400 && d2 > 64) {
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-          }
+      if (rippleAlpha > 0.01) {
+        const rippleSpecs = [
+          { cx: width * 0.22, cy: height * 0.42, col: `rgba(56, 242, 232, ${rippleAlpha})`, phase: 0 },
+          { cx: width * 0.52, cy: height * 0.56, col: `rgba(87, 184, 255, ${rippleAlpha * 0.9})`, phase: 1.6 },
+          { cx: width * 0.76, cy: height * 0.48, col: `rgba(255, 140, 66, ${rippleAlpha * 0.8})`, phase: 3.1 },
+        ];
+        for (const rp of rippleSpecs) {
+          const cycle = ((now * 0.00045 + rp.phase) % 1);
+          const rr = 14 + cycle * 95;
+          ctx.beginPath();
+          ctx.arc(rp.cx, rp.cy, rr, 0, Math.PI * 2);
+          ctx.strokeStyle = rp.col;
+          ctx.globalAlpha = 1 - cycle;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
         }
-        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
 
-      // 3. Update & Draw Atomic Particles
+      // 2. Ambient rising aqua micro-bubbles drifting continuously behind the name
+      if (!prefersReduced && sprites.length > 0) {
+        for (let i = 0; i < ambient.length; i++) {
+          const ab = ambient[i];
+          ab.y -= ab.vy * dt;
+          if (ab.y < -12) {
+            ab.y = height + 12;
+            ab.x = Math.random() * width;
+          }
+          const swayX = ab.x + Math.sin(now * 0.002 + ab.phase) * 8;
+          ctx.globalAlpha = ab.alpha;
+          const d = ab.r * 2.2;
+          ctx.drawImage(sprites[ab.spriteIdx], swayX - d * 0.5, ab.y - d * 0.5, d, d);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // 3. Coalescing Glossy Aqua / Candy Blue / Candy Orange Name Bubbles
       const ptr = pointerRef.current;
       let totalSettledDist = 0;
 
-      for (let i = 0; i < atoms.length; i++) {
-        const a = atoms[i];
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
 
         if (prefersReduced) {
-          a.x = a.tx;
-          a.y = a.ty;
-        } else if (elapsed < 0.55 + a.delay) {
-          // Phase 1: Swirling quantum orbital cloud around the nucleus center
-          a.orbitAngle += a.orbitSpeed * dt;
-          const shrink = Math.max(0.7, 1 - elapsed * 0.25);
-          const ox = cx + Math.cos(a.orbitAngle) * a.orbitR * shrink;
-          const oy = cy + Math.sin(a.orbitAngle) * a.orbitR * a.orbitSquash * shrink;
-          a.x += (ox - a.x) * 0.16;
-          a.y += (oy - a.y) * 0.16;
+          b.x = b.tx;
+          b.y = b.ty;
+        } else if (elapsed < 0.35 + b.delay) {
+          // Phase 1: Buoyant rising aqua stream with gentle sinusoidal sway
+          b.y -= b.riseSpeed * dt;
+          b.x += Math.sin(now * 0.004 * b.wobbleFreq + b.wobblePhase) * 28 * dt;
         } else {
-          // Phase 2 & 3: Magnetic spring attraction locking atoms into "ANAS LATHEEF"
-          const dx = a.tx - a.x;
-          const dy = a.ty - a.y;
-          a.vx += dx * 0.125;
-          a.vy += dy * 0.125;
+          // Phase 2 & 3: Buoyant spring attraction coalescing bubbles into "ANAS LATHEEF"
+          const dx = b.tx - b.x;
+          const dy = b.ty - b.y;
+          b.vx += dx * 0.115;
+          b.vy += dy * 0.115;
 
-          // Interactive cursor quantum excitation when pointer passes over the name
+          // Interactive liquid splash repulsion on cursor hover
           if (ptr.inside) {
-            const pdx = a.x - ptr.x;
-            const pdy = a.y - ptr.y;
+            const pdx = b.x - ptr.x;
+            const pdy = b.y - ptr.y;
             const distSq = pdx * pdx + pdy * pdy;
-            const repelR = 54;
+            const repelR = 58;
             if (distSq < repelR * repelR && distSq > 1) {
               const dist = Math.sqrt(distSq);
-              const force = (1 - dist / repelR) * 5.2;
-              a.vx += (pdx / dist) * force;
-              a.vy += (pdy / dist) * force;
+              const force = (1 - dist / repelR) * 5.6;
+              b.vx += (pdx / dist) * force;
+              b.vy += (pdy / dist) * force;
             }
           }
 
-          // Smooth damping
-          a.vx *= 0.76;
-          a.vy *= 0.76;
-          a.x += a.vx;
-          a.y += a.vy;
-
-          // Tiny alive atomic thermal vibration once locked
-          const jitter = elapsed > 2.2 ? Math.sin(now * 0.004 + a.shimmerOffset) * 0.28 : 0;
-          a.drawX = a.x + jitter;
-          a.drawY = a.y + Math.cos(now * 0.0035 + a.shimmerOffset) * (elapsed > 2.2 ? 0.22 : 0);
+          b.vx *= 0.77;
+          b.vy *= 0.77;
+          b.x += b.vx;
+          b.y += b.vy;
           totalSettledDist += Math.abs(dx) + Math.abs(dy);
         }
 
-        const px = a.drawX ?? a.x;
-        const py = a.drawY ?? a.y;
-        const pulse = 0.84 + 0.16 * Math.sin(now * 0.005 + a.shimmerOffset);
-        const radius = a.size * pulse;
-        const { r, g, b } = a.col;
+        // Gentle alive buoyant breathing & wobble once settled
+        const bobX =
+          !prefersReduced && elapsed > 1.8
+            ? Math.sin(now * 0.0028 * b.wobbleFreq + b.wobblePhase) * 0.75
+            : 0;
+        const bobY =
+          !prefersReduced && elapsed > 1.8
+            ? Math.cos(now * 0.0024 * b.wobbleFreq + b.wobblePhase) * 0.85
+            : 0;
 
-        // Soft atomic electron halo on larger/faster atoms
-        if (elapsed < 2.2 || i % 5 === 0) {
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.22)`;
-          ctx.beginPath();
-          ctx.arc(px, py, radius * 2.25, 0, Math.PI * 2);
-          ctx.fill();
+        const breathe = 0.92 + 0.1 * Math.sin(now * 0.0038 + b.wobblePhase);
+        const drawDiam = b.radius * 2.55 * breathe;
+        const sprite = sprites[b.spriteIdx];
+        if (sprite) {
+          ctx.drawImage(
+            sprite,
+            b.x + bobX - drawDiam * 0.5,
+            b.y + bobY - drawDiam * 0.5,
+            drawDiam,
+            drawDiam
+          );
         }
-
-        // Crisp luminous atomic core
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.96)`;
-        ctx.beginPath();
-        ctx.arc(px, py, radius, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      if (!phaseRef.current.settled && (prefersReduced || (elapsed > 1.7 && atoms.length > 0 && totalSettledDist / atoms.length < 3.5))) {
+      if (
+        !phaseRef.current.settled &&
+        (prefersReduced ||
+          (elapsed > 1.5 && bubbles.length > 0 && totalSettledDist / bubbles.length < 3.8))
+      ) {
         phaseRef.current.settled = true;
         setFormed(true);
       }
@@ -366,18 +440,18 @@ export const AtomicNameReveal = ({ active = true }) => {
       {/* Accessible heading for screen readers & SEO */}
       <h1 className="sr-only">Anas Latheef</h1>
 
-      {/* Interactive Atomic Coalescence Canvas */}
+      {/* Interactive Aqua Bubble Coalescence Canvas */}
       <div
         ref={containerRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        onClick={triggerScatter}
-        title="Click to re-coalesce atoms"
+        onClick={triggerSplash}
+        title="Click to splash and re-form aqua bubbles"
         className="relative w-full h-[128px] sm:h-[158px] md:h-[180px] pointer-events-auto cursor-pointer group"
       >
-        {/* Subtle Candy-Gold ambient nuclear bloom behind coalesced name */}
+        {/* Soft Aqua + Candy Blue + Candy Orange ambient glow behind coalesced bubbles */}
         <div
-          className={`pointer-events-none absolute -inset-x-6 -inset-y-4 rounded-full bg-gradient-to-r from-candy-gold/18 via-candy-tangerine/12 to-candy-strawberry/10 blur-3xl transition-opacity duration-1000 ${
+          className={`pointer-events-none absolute -inset-x-6 -inset-y-4 rounded-full bg-gradient-to-r from-candy-mint/22 via-candy-sky/18 to-candy-tangerine/16 blur-3xl transition-opacity duration-1000 ${
             formed ? 'opacity-100' : 'opacity-45'
           }`}
         />
@@ -385,19 +459,19 @@ export const AtomicNameReveal = ({ active = true }) => {
         <canvas ref={canvasRef} className="relative z-10 block w-full h-full" />
       </div>
 
-      {/* Subtle interactive badge to replay atomic assembly (cleanly spaced below canvas) */}
+      {/* Subtle interactive badge to replay aqua bubble coalescence */}
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          triggerScatter();
+          triggerSplash();
         }}
-        className={`mt-2 mb-1 inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-candy-gold/80 hover:text-candy-goldLight transition-opacity duration-500 ${
+        className={`mt-2 mb-1 inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-candy-mint/85 hover:text-candy-sky transition-opacity duration-500 ${
           formed ? 'opacity-95' : 'opacity-45'
         }`}
       >
-        <Atom className="w-3 h-3 text-candy-gold animate-spin-slow" />
-        <span>Atomic Synthesis · Click Name to Re-Assemble</span>
+        <Sparkles className="w-3 h-3 text-candy-tangerine" />
+        <span>Aqua Bubble Synthesis · Click Name to Splash</span>
       </button>
     </div>
   );
