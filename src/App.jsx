@@ -20,6 +20,8 @@ import { ProjectsCarousel3D } from './components/ProjectsCarousel3D';
 import { IridiumCard } from './components/IridiumCard';
 import { Button } from './components/Button';
 import { CustomCursor } from './components/CustomCursor';
+import { PlanetFocusOverlay } from './components/PlanetFocusOverlay';
+import { CELESTIAL_ORDER, PLANET_FOCUS_DATA } from './components/PlanetFocusData';
 
 // ============================================================================
 // REAL PORTFOLIO DATA (PRESERVED 100%)
@@ -169,10 +171,10 @@ const useLiveClock = () => {
   return timeStr;
 };
 
-const ArrivalMissionBoard = ({ onReturnTop }) => {
+const ArrivalMissionBoard = () => {
   const clock = useLiveClock();
   return (
-    <div className="hidden lg:block pointer-events-auto w-full max-w-[430px] rounded-md border border-candy-gold/38 bg-gradient-to-b from-[#110B1E]/96 to-[#07050E]/97 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.8)] backdrop-blur-md">
+    <div className="hidden xl:block pointer-events-auto w-full max-w-[376px] rounded-md border border-candy-gold/38 bg-gradient-to-b from-[#110B1E]/96 to-[#07050E]/97 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.8)] backdrop-blur-md">
       <div className="flex items-center justify-between border-b border-candy-gold/20 pb-2.5 mb-3">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-mono tracking-[0.2em] text-candy-grape uppercase">
@@ -182,7 +184,7 @@ const ArrivalMissionBoard = ({ onReturnTop }) => {
             SECTOR 06
           </span>
         </div>
-        <span className="font-mono text-sm font-semibold tracking-[0.15em] text-candy-gold">
+        <span className="font-mono text-sm font-semibold tracking-[0.15em] text-candy-gold tabular-nums">
           {clock}
         </span>
       </div>
@@ -193,7 +195,7 @@ const ArrivalMissionBoard = ({ onReturnTop }) => {
           <SplitFlapText text="YOUR OPERATIONS" />
         </div>
         <span>MISSION</span>
-        <span className="text-candy-goldLight/90">LOGISTICS · INVENTORY · AI AUTOMATION</span>
+        <span className="text-candy-goldLight/90">LOGISTICS · INVENTORY · AI</span>
       </div>
 
       <div className="flex items-center justify-between pt-2.5 border-t border-white/10 text-[10px] font-mono uppercase tracking-[0.16em]">
@@ -201,13 +203,7 @@ const ArrivalMissionBoard = ({ onReturnTop }) => {
           <span className="w-2 h-2 rounded-full bg-candy-mint shadow-[0_0_8px_#38F2D6]" />
           ARRIVED · 30.07 AU
         </span>
-        <button
-          type="button"
-          onClick={onReturnTop}
-          className="text-candy-gold hover:text-white transition-colors"
-        >
-          RETURN TO SOL ↑
-        </button>
+        <span className="text-candy-gold/85">SIGNAL LOCKED</span>
       </div>
     </div>
   );
@@ -220,6 +216,7 @@ export default function App() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedSkill, setSelectedSkill] = useState(0);
   const [companionMode, setCompanionMode] = useState('penguin'); // 'penguin' | 'antarctic' | 'ghost' | 'off'
+  const [inspectedPlanet, setInspectedPlanet] = useState(null); // null or 'sun' | 'mercury' | ... | 'neptune'
 
   // Mutable high-frequency refs (ZERO React re-renders during scroll or animation!)
   const scrollStateRef = useRef({ target: 0, current: 0, velocity: 0 });
@@ -233,6 +230,23 @@ export default function App() {
   const stationScrollYRef = useRef([]);
   const activeIdxRef = useRef(0);
 
+  // Hero 3D Solar System Planet Picking + 560fps Adaptive Outer-Surface Focus refs
+  const planetClickRef = useRef({ seq: 0, ndcX: 0, ndcY: 0 });
+  const hoverTooltipRef = useRef(null);
+  const hoverTitleRef = useRef(null);
+  const hoverSubRef = useRef(null);
+  const heroSurfaceRef = useRef(null);
+  const transitionMetaRef = useRef({ fromOrder: 3, toOrder: 3, fromHero: true });
+  const focusOrbitRef = useRef({ yaw: -2.15, pitch: 0.24 });
+  const focusZoomRef = useRef(1.06);
+  const focusLightRef = useRef({ x: 0.82, y: 0.34, z: 0.78 });
+  const autoSpinRef = useRef(true);
+  const inspectedRef = useRef(null);
+
+  useEffect(() => {
+    inspectedRef.current = inspectedPlanet;
+  }, [inspectedPlanet]);
+
   // Direct DOM refs updated smoothly in rAF
   const panelRefs = useRef([]);
   const progressFillRef = useRef(null);
@@ -241,7 +255,14 @@ export default function App() {
   const pinTitleRef = useRef(null);
   const pinSubRef = useRef(null);
   const detailsRef = useRef(null);
-  const dragStateRef = useRef({ active: false, lastX: 0, lastY: 0 });
+  const dragStateRef = useRef({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+  });
 
   // Compute virtual scroll anchor positions once on mount & resize (NO layout reads inside scroll/rAF!)
   useEffect(() => {
@@ -290,9 +311,10 @@ export default function App() {
       const curr = scrollStateRef.current.current;
       const vel = scrollStateRef.current.velocity;
 
-      // 1. Update Bottom Candy Progress Rail width
+      // 1. Update Bottom Candy Progress Rail clip-path (pixel-exact across all viewports)
       if (progressFillRef.current) {
-        progressFillRef.current.style.width = `${(curr * 100).toFixed(3)}%`;
+        const rightClip = Math.max(0, 100 - curr * 100);
+        progressFillRef.current.style.clipPath = `inset(0 ${rightClip.toFixed(3)}% 0 0)`;
       }
 
       // 2. Update Top Telemetry Pill (exact astronomical AU for each station + live warp velocity)
@@ -313,6 +335,9 @@ export default function App() {
       if (nearest !== activeIdxRef.current) {
         activeIdxRef.current = nearest;
         setActiveIndex(nearest);
+        if (nearest !== 0 && inspectedRef.current) {
+          setInspectedPlanet(null);
+        }
       }
 
       // 4. Pure Opacity + Visibility + Pointer-Events panel gating (eightythree-design.de exact mechanic)
@@ -330,6 +355,11 @@ export default function App() {
           opacity = 1 - (dist - 0.056) / 0.034;
         }
 
+        // Fade Hero UI smoothly while inspecting a planet's 3D cutaway interior
+        if (i === 0 && inspectedRef.current) {
+          opacity = 0;
+        }
+
         el.style.opacity = opacity.toFixed(3);
         el.style.visibility = opacity > 0.01 ? 'visible' : 'hidden';
         el.style.pointerEvents = opacity > 0.65 ? 'auto' : 'none';
@@ -344,14 +374,30 @@ export default function App() {
 
   // Warp directly to any planetary station (instant native scroll target + smoothed 3D camera warp!)
   const scrollToStation = useCallback((idx) => {
+    setInspectedPlanet(null);
     const targetY = stationScrollYRef.current[idx] ?? 0;
     window.scrollTo({ top: targetY, behavior: 'auto' });
     if (detailsRef.current) detailsRef.current.open = false;
   }, []);
 
-  // Hero drag-to-orbit handlers (captures ONLY pointer drag on right half of hero — NEVER captures wheel!)
+  const handleSelectPlanet = useCallback((planetId) => {
+    const prevId = inspectedRef.current;
+    const prevOrder = prevId ? (PLANET_FOCUS_DATA[prevId]?.orderIndex ?? 3) : 3;
+    const nextOrder = PLANET_FOCUS_DATA[planetId]?.orderIndex ?? 3;
+    transitionMetaRef.current = {
+      fromOrder: prevOrder,
+      toOrder: nextOrder,
+      fromHero: !prevId,
+    };
+    setInspectedPlanet(planetId);
+  }, []);
+
+  // Hero drag-to-orbit + click-to-inspect planet handlers (NEVER captures wheel!)
   const onHeroDragDown = (e) => {
     dragStateRef.current.active = true;
+    dragStateRef.current.moved = false;
+    dragStateRef.current.startX = e.clientX;
+    dragStateRef.current.startY = e.clientY;
     dragStateRef.current.lastX = e.clientX;
     dragStateRef.current.lastY = e.clientY;
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -360,16 +406,35 @@ export default function App() {
     if (!dragStateRef.current.active) return;
     const dx = e.clientX - dragStateRef.current.lastX;
     const dy = e.clientY - dragStateRef.current.lastY;
+    const totalMoved = Math.hypot(
+      e.clientX - dragStateRef.current.startX,
+      e.clientY - dragStateRef.current.startY
+    );
+    if (totalMoved > 6) {
+      dragStateRef.current.moved = true;
+    }
     dragStateRef.current.lastX = e.clientX;
     dragStateRef.current.lastY = e.clientY;
-    heroOrbitRef.current.yaw += dx * 0.0065;
-    heroOrbitRef.current.pitch = Math.max(
-      -0.55,
-      Math.min(0.65, heroOrbitRef.current.pitch + dy * 0.005)
-    );
+    if (dragStateRef.current.moved) {
+      heroOrbitRef.current.yaw += dx * 0.0065;
+      heroOrbitRef.current.pitch = Math.max(
+        -0.55,
+        Math.min(0.65, heroOrbitRef.current.pitch + dy * 0.005)
+      );
+    }
   };
-  const onHeroDragUp = () => {
+  const onHeroDragUp = (e) => {
+    const wasClick = dragStateRef.current.active && !dragStateRef.current.moved;
     dragStateRef.current.active = false;
+    if (wasClick) {
+      const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
+      const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
+      planetClickRef.current = {
+        seq: planetClickRef.current.seq + 1,
+        ndcX,
+        ndcY,
+      };
+    }
   };
 
   const cycleCompanion = () => {
@@ -394,7 +459,7 @@ export default function App() {
       >
         <Canvas
           camera={{ position: [-0.35, 1.65, 7.6], fov: 46 }}
-          dpr={[1, 2]}
+          dpr={[1, 2.5]}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
           <Suspense fallback={null}>
@@ -409,6 +474,18 @@ export default function App() {
               pinElementRef={pinElementRef}
               pinTitleRef={pinTitleRef}
               pinSubRef={pinSubRef}
+              inspectedPlanet={inspectedPlanet}
+              onSelectPlanet={handleSelectPlanet}
+              planetClickRef={planetClickRef}
+              hoverTooltipRef={hoverTooltipRef}
+              hoverTitleRef={hoverTitleRef}
+              hoverSubRef={hoverSubRef}
+              heroSurfaceRef={heroSurfaceRef}
+              transitionMetaRef={transitionMetaRef}
+              focusOrbitRef={focusOrbitRef}
+              focusZoomRef={focusZoomRef}
+              focusLightRef={focusLightRef}
+              autoSpinRef={autoSpinRef}
             />
           </Suspense>
         </Canvas>
@@ -419,7 +496,7 @@ export default function App() {
          ==================================================================== */}
       <div
         ref={pinElementRef}
-        className="hidden md:flex fixed top-0 left-0 z-[8] pointer-events-none items-center gap-2.5 will-change-transform"
+        className="hidden lg:flex fixed top-0 left-0 z-[8] pointer-events-none items-center gap-2.5 will-change-transform"
         style={{ opacity: 0 }}
         aria-hidden="true"
       >
@@ -444,6 +521,30 @@ export default function App() {
         </div>
       </div>
 
+      {/* HERO 3D PLANET HOVER TOOLTIP (Appears when hovering any planet or Sun in Hero Solar System!) */}
+      <div
+        ref={hoverTooltipRef}
+        className="hidden md:flex fixed top-0 left-0 z-[25] pointer-events-none items-center gap-2 will-change-transform transition-opacity duration-150"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="w-2 h-2 rounded-full bg-candy-gold shadow-[0_0_10px_#FFD24C]" />
+        <div className="px-2.5 py-1.5 rounded bg-[#0A0614]/92 border border-candy-gold/55 backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.78)]">
+          <div
+            ref={hoverTitleRef}
+            className="font-mono text-[10px] font-bold tracking-[0.18em] text-candy-goldLight uppercase whitespace-nowrap"
+          >
+            EARTH · 1.00 AU
+          </div>
+          <div
+            ref={hoverSubRef}
+            className="font-mono text-[9px] tracking-[0.14em] text-text-main/90 uppercase whitespace-nowrap"
+          >
+            CLICK FOR FULL HD VIEW
+          </div>
+        </div>
+      </div>
+
       {/* ====================================================================
           LAYER 2 (z-2): NATIVE VIRTUAL SCROLL TRACK (EMPTY SPACERS — ZERO TRAPS)
          ==================================================================== */}
@@ -463,30 +564,31 @@ export default function App() {
          ==================================================================== */}
       <div className="fixed inset-0 z-10 pointer-events-none">
         {/* ------------------------------------------------------------------
-            STATION 01: CLEAN HERO — SMOOTH BUBBLES + CRISP NAME + LIVE 3D SOLAR SYSTEM
+            STATION 01: CLEAN HERO — CRISP NAME + CLICKABLE 3D SOLAR SYSTEM
            ------------------------------------------------------------------ */}
         <section
           ref={(el) => {
             panelRefs.current[0] = el;
           }}
           aria-label="Hero"
-          className="scrim-hero absolute inset-0 flex flex-col justify-center px-[5vw] pt-[76px] pb-[92px]"
+          className="scrim-hero absolute inset-0 flex flex-col px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 1, visibility: 'visible', pointerEvents: 'auto' }}
         >
-          {/* Right-half transparent drag surface to orbit the Hero 3D Solar System (never blocks wheel!) */}
+          {/* Full-backdrop interactive surface: click any planet/Sun to focus outer surface, drag to orbit (never blocks wheel!) */}
           <div
+            ref={heroSurfaceRef}
             onPointerDown={onHeroDragDown}
             onPointerMove={onHeroDragMove}
             onPointerUp={onHeroDragUp}
             onPointerCancel={onHeroDragUp}
-            title="Drag to orbit the 3D Solar System"
-            className="hidden md:block absolute top-24 bottom-24 left-[48%] right-0 z-0 cursor-grab active:cursor-grabbing"
+            title="Click any planet to focus on its surface, or drag to orbit"
+            className="absolute inset-0 z-0 cursor-grab active:cursor-grabbing"
           />
 
-          {/* Clean, Uncluttered Hero Name Section (3D atomic glass spheres spread -> combine into ANAS LATHEEF -> clear!) */}
-          <div className="relative z-10 max-w-[600px] flex flex-col items-start">
+          {/* Clean, Aligned Hero Name & Quick-Focus Solar System Strip */}
+          <div className="relative z-10 my-auto w-full max-w-[548px] flex flex-col items-start pointer-events-none">
             <AtomicNameReveal
-              active={activeIndex === 0}
+              active={activeIndex === 0 && !inspectedPlanet}
               letterTargetsRef={letterTargetsRef}
               revealElRef={revealElRef}
               onPulseBubbles={() => {
@@ -498,12 +600,42 @@ export default function App() {
               LOGISTICS &amp; OPERATIONS
             </p>
 
+            {/* Interactive Solar System Cue + Direct Planet Surface Focus Selector */}
+            <div className="mt-6 w-full max-w-[440px] pointer-events-auto">
+              <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-text-muted mb-2.5 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-candy-gold shadow-[0_0_8px_#FFD24C]" />
+                <span>Click Any Planet to Focus · Drag to Orbit</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CELESTIAL_ORDER.map((id) => {
+                  const p = PLANET_FOCUS_DATA[id];
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => handleSelectPlanet(id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-white/15 bg-[#0D0818]/78 hover:border-candy-gold hover:bg-candy-gold/15 backdrop-blur-md font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase text-text-main/90 hover:text-candy-goldLight transition-all"
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: p.accent,
+                          boxShadow: `0 0 6px ${p.accent}`,
+                        }}
+                      />
+                      <span>{p.shortName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => scrollToStation(1)}
-              className="mt-6 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
+              className="pointer-events-auto mt-6 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
             >
-              <span>Scroll</span>
+              <span>Scroll to Explore</span>
               <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
             </button>
           </div>
@@ -517,10 +649,10 @@ export default function App() {
             panelRefs.current[1] = el;
           }}
           aria-label="About Me — Earth"
-          className="scrim-left absolute inset-0 flex flex-col justify-end items-start px-[4.5vw] pt-[100px] pb-[94px]"
+          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="w-full max-w-[540px]">
+          <div className="my-auto w-full max-w-[548px]">
             <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-sky mb-1.5">
               02 · EARTH · ORIGIN &amp; IDENTITY
             </p>
@@ -528,7 +660,7 @@ export default function App() {
               SELF-TAUGHT INVENTORY &amp; AI LEADER
             </p>
 
-            <h2 className="text-[clamp(38px,5.8vw,86px)] font-display font-extralight leading-[0.94] tracking-[-0.04em] text-white mb-5">
+            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-5 sm:whitespace-nowrap">
               About <span className="text-candy-gold-gradient font-semibold">Me.</span>
             </h2>
 
@@ -551,12 +683,13 @@ export default function App() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-5">
-              {['SUPPLY CHAIN ARCHITECTURE', 'INVENTORY OPTIMIZATION', 'AI AUTOMATION', 'WMS / ERP'].map(
+            {/* Balanced 2x2 Architectural Pillars Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
+              {['SUPPLY CHAIN ARCHITECTURE', 'INVENTORY OPTIMIZATION', 'AI AUTOMATION', 'WMS / ERP SYSTEMS'].map(
                 (pill) => (
                   <span
                     key={pill}
-                    className="px-2.5 py-1.5 border border-candy-sky/30 bg-[#0D0818]/70 font-mono text-[10px] tracking-[0.14em] text-candy-goldLight/90 uppercase"
+                    className="px-3 py-2 border border-candy-sky/30 bg-[#0D0818]/78 font-mono text-[10px] tracking-[0.14em] text-candy-goldLight/95 uppercase text-left"
                   >
                     {pill}
                   </span>
@@ -582,10 +715,10 @@ export default function App() {
             panelRefs.current[2] = el;
           }}
           aria-label="Skills — Saturn"
-          className="scrim-right absolute inset-0 flex flex-col justify-end items-end px-[4.5vw] pt-[100px] pb-[94px]"
+          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="w-full max-w-[560px]">
+          <div className="my-auto w-full max-w-[548px]">
             <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-gold mb-1.5">
               03 · SATURN · CORE CAPABILITIES
             </p>
@@ -593,12 +726,12 @@ export default function App() {
               MULTI-RING TECHNICAL ARSENAL
             </p>
 
-            <h2 className="text-[clamp(36px,5.2vw,78px)] font-display font-extralight leading-[0.94] tracking-[-0.04em] text-white mb-4">
+            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-4 sm:whitespace-nowrap">
               Skills &amp; <span className="text-candy-gold-gradient font-semibold">Stack.</span>
             </h2>
 
-            {/* Candy-Coded Interactive Skill Selector Tabs */}
-            <div className="flex flex-wrap gap-1.5 mb-3.5">
+            {/* Full-Width Aligned 5-Tab Candy Selector Strip */}
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-3.5">
               {SKILLS_LIST.map((sk, idx) => {
                 const Icon = sk.icon;
                 const isSel = selectedSkill === idx;
@@ -610,24 +743,24 @@ export default function App() {
                     style={{
                       borderColor: isSel ? sk.accent : 'rgba(255,255,255,0.14)',
                       color: isSel ? '#07050E' : '#FFF9F2',
-                      backgroundColor: isSel ? sk.accent : 'rgba(15, 10, 26, 0.72)',
+                      backgroundColor: isSel ? sk.accent : 'rgba(15, 10, 26, 0.78)',
                       boxShadow: isSel ? `0 0 18px ${sk.glow}` : 'none',
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-all"
+                    className="inline-flex items-center justify-center gap-1.5 px-2 py-2 border font-mono text-[10px] font-semibold tracking-[0.1em] uppercase transition-all"
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{sk.title.split(' ')[0]}</span>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{sk.title.split(' ')[0]}</span>
                   </button>
                 );
               })}
             </div>
 
             {/* Active Focused Skill Spotlight Card */}
-            <IridiumCard className="p-5 mb-3.5" glowColor={activeSkill.glow}>
-              <div className="flex items-start justify-between gap-3 mb-2">
-                <div className="flex items-center gap-2.5">
+            <IridiumCard className="p-4 sm:p-5 mb-3.5" glowColor={activeSkill.glow}>
+              <div className="flex items-center justify-between gap-3 mb-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className="p-2 rounded-lg border"
+                    className="p-2 rounded-lg border shrink-0"
                     style={{
                       borderColor: `${activeSkill.accent}66`,
                       backgroundColor: `${activeSkill.accent}1A`,
@@ -636,15 +769,15 @@ export default function App() {
                   >
                     <activeSkill.icon className="w-5 h-5" />
                   </span>
-                  <h3 className="text-lg sm:text-xl font-display font-bold text-white">
+                  <h3 className="text-base sm:text-xl font-display font-bold text-white truncate">
                     {activeSkill.title}
                   </h3>
                 </div>
-                <span className="font-mono text-[10px] text-candy-gold/75 tracking-[0.16em]">
+                <span className="font-mono text-[10px] text-candy-gold/80 tracking-[0.16em] shrink-0 tabular-nums">
                   0{selectedSkill + 1} / 0{SKILLS_LIST.length}
                 </span>
               </div>
-              <p className="text-sm text-text-main/90 leading-relaxed mb-3.5">
+              <p className="text-xs sm:text-sm text-text-main/90 leading-relaxed mb-3.5">
                 {activeSkill.desc}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -663,20 +796,22 @@ export default function App() {
               </div>
             </IridiumCard>
 
-            {/* Compact Overview Matrix of All 5 Capabilities */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {/* Symmetrical Full-Width 6-Column Overview Matrix (3 on row 1 + 2 equal-width on row 2) */}
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
               {SKILLS_LIST.map((sk, idx) => (
                 <button
                   key={sk.id}
                   type="button"
                   onClick={() => setSelectedSkill(idx)}
                   className={`text-left px-3 py-2 border transition-all ${
+                    idx < 3 ? 'sm:col-span-2' : 'sm:col-span-3'
+                  } ${idx === 4 ? 'col-span-2 sm:col-span-3' : ''} ${
                     selectedSkill === idx
-                      ? 'border-candy-gold/70 bg-candy-gold/12'
-                      : 'border-white/12 bg-[#0D0818]/65 hover:border-candy-gold/40'
+                      ? 'border-candy-gold/75 bg-candy-gold/12'
+                      : 'border-white/12 bg-[#0D0818]/72 hover:border-candy-gold/40'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: sk.accent, boxShadow: `0 0 8px ${sk.accent}` }}
@@ -699,18 +834,18 @@ export default function App() {
             panelRefs.current[3] = el;
           }}
           aria-label="Projects — Mars"
-          className="scrim-left absolute inset-0 flex flex-col justify-end items-start px-[4.5vw] pt-[100px] pb-[94px]"
+          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="w-full max-w-[540px]">
+          <div className="my-auto w-full max-w-[548px]">
             <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-strawberry mb-1.5">
               04 · MARS · SYSTEMS DEPLOYED
             </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-2.5">
+            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-3">
               PRODUCTION LOGISTICS &amp; AI PLATFORMS
             </p>
 
-            <h2 className="text-[clamp(36px,5.2vw,76px)] font-display font-extralight leading-[0.94] tracking-[-0.04em] text-white mb-4">
+            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-5 sm:whitespace-nowrap">
               Systems <span className="text-candy-gold-gradient font-semibold">Deployed.</span>
             </h2>
 
@@ -726,26 +861,26 @@ export default function App() {
             panelRefs.current[4] = el;
           }}
           aria-label="Articles — Jupiter"
-          className="scrim-right absolute inset-0 flex flex-col justify-end items-end px-[4.5vw] pt-[100px] pb-[94px]"
+          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="w-full max-w-[560px]">
+          <div className="my-auto w-full max-w-[548px]">
             <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-tangerine mb-1.5">
               05 · JUPITER · RESEARCH &amp; DISPATCHES
             </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-2.5">
+            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-3">
               SUPPLY CHAIN &amp; AI INTELLIGENCE
             </p>
 
-            <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-              <h2 className="text-[clamp(34px,4.8vw,72px)] font-display font-extralight leading-[0.94] tracking-[-0.04em] text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="text-[clamp(30px,4vw,56px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white whitespace-nowrap">
                 Latest <span className="text-candy-gold-gradient font-semibold">Articles.</span>
               </h2>
               <a
                 href="/articles/index.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-candy-gold/45 bg-candy-gold/10 hover:bg-candy-gold hover:text-[#07050E] font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-candy-goldLight transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 border border-candy-gold/45 bg-candy-gold/10 hover:bg-candy-gold hover:text-[#07050E] font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-candy-goldLight transition-colors"
               >
                 All 25 Articles <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
@@ -761,7 +896,7 @@ export default function App() {
                   className="group block"
                 >
                   <IridiumCard
-                    className="p-4 h-full flex flex-col justify-between"
+                    className="p-3.5 sm:p-4 h-full flex flex-col justify-between"
                     glowColor={
                       i % 2 === 0
                         ? 'rgba(255, 140, 66, 0.30)'
@@ -772,7 +907,7 @@ export default function App() {
                       <span className="inline-block px-2 py-0.5 mb-2 border border-candy-tangerine/40 bg-candy-tangerine/12 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-candy-goldLight">
                         {art.cat}
                       </span>
-                      <h3 className="text-sm font-display font-semibold text-white group-hover:text-candy-gold transition-colors leading-snug">
+                      <h3 className="text-[13px] sm:text-sm font-display font-semibold text-white group-hover:text-candy-gold transition-colors leading-snug">
                         {art.title}
                       </h3>
                     </div>
@@ -795,16 +930,16 @@ export default function App() {
             panelRefs.current[5] = el;
           }}
           aria-label="Contact — Neptune"
-          className="scrim-right absolute inset-0 flex flex-col justify-between px-[4.5vw] pt-[96px] pb-[94px]"
+          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          {/* Top-Left Arrival Split-Flap Board (bookending Station 01 like eightythree-design.de!) */}
-          <div className="mt-2">
-            <ArrivalMissionBoard onReturnTop={() => scrollToStation(0)} />
+          {/* Top-Left Arrival Split-Flap Board anchored cleanly on xl+ with zero overlap */}
+          <div className="hidden xl:block absolute top-[116px] left-[5vw] z-10">
+            <ArrivalMissionBoard />
           </div>
 
-          {/* Bottom-Right Contact CTA Block */}
-          <div className="self-end w-full max-w-[530px]">
+          {/* Vertically Centered Right Contact CTA Block (identical column alignment to Saturn & Jupiter) */}
+          <div className="my-auto w-full max-w-[548px]">
             <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-grape mb-1.5">
               06 · NEPTUNE · FINAL ORBIT · CONTACT
             </p>
@@ -812,14 +947,15 @@ export default function App() {
               READY FOR MISSION DEPLOYMENT
             </p>
 
-            <h2 className="text-[clamp(38px,5.6vw,82px)] font-display font-extralight leading-[0.94] tracking-[-0.04em] text-white mb-4">
+            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-4 sm:whitespace-nowrap">
               Initiate <span className="text-candy-gold-gradient font-semibold">Contact.</span>
             </h2>
 
-            <p className="text-sm sm:text-base text-text-main/88 font-light leading-relaxed max-w-[460px] mb-6">
+            <p className="text-sm sm:text-[15px] text-text-main/88 font-light leading-relaxed max-w-[490px] mb-6">
               Ready to synthesize logistics and artificial intelligence for your operations? Transmit a message directly to my terminal.
             </p>
 
+            {/* Pixel-Matched Equal-Height Primary & Secondary CTA Row */}
             <div className="flex flex-wrap items-center gap-3 mb-6">
               <Button
                 variant="primary"
@@ -829,7 +965,7 @@ export default function App() {
                     '_blank'
                   )
                 }
-                className="px-6 py-3.5 shadow-[0_0_32px_rgba(255,210,76,0.4)]"
+                className="h-11 px-5 py-0 border border-transparent shadow-[0_0_32px_rgba(255,210,76,0.4)]"
               >
                 <Mail className="w-4 h-4 mr-2" />
                 Transmit Message
@@ -839,14 +975,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToStation(0)}
-                className="inline-flex items-center gap-1.5 px-4 py-3.5 border border-white/20 hover:border-candy-gold font-mono text-[11px] uppercase tracking-[0.16em] text-text-muted hover:text-candy-goldLight transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 h-11 px-5 border border-white/25 hover:border-candy-gold bg-[#0D0818]/72 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-text-main hover:text-candy-goldLight transition-colors"
               >
                 Return to Sol <ArrowUp className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/12">
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-5">
                 <a
                   href="https://github.com/anaslatheef369-coder"
                   target="_blank"
@@ -865,7 +1001,7 @@ export default function App() {
                 </a>
               </div>
 
-              <span className="font-mono text-[10px] tracking-[0.16em] text-text-muted/65 uppercase">
+              <span className="font-mono text-[10px] tracking-[0.16em] text-text-muted/70 uppercase">
                 SYSTEM OPERATIONAL // ANAS LATHEEF © 2026
               </span>
             </div>
@@ -874,14 +1010,36 @@ export default function App() {
       </div>
 
       {/* ====================================================================
-          LAYER 4 (z-50): FIXED TOP TELEMETRY BANNER (right-aligned, clean top-left)
+          LAYER 3.5 (z-45): FULL-VIEW ULTRA-HD 3D PLANET EXPLORER
+         ==================================================================== */}
+      {inspectedPlanet && (
+        <PlanetFocusOverlay
+          key={inspectedPlanet}
+          planetId={inspectedPlanet}
+          onSelectPlanet={handleSelectPlanet}
+          onClose={() => setInspectedPlanet(null)}
+          focusOrbitRef={focusOrbitRef}
+          focusZoomRef={focusZoomRef}
+          focusLightRef={focusLightRef}
+          autoSpinRef={autoSpinRef}
+        />
+      )}
+
+      {/* ====================================================================
+          LAYER 4 (z-50): FIXED TOP TELEMETRY BANNER (Aligned cleanly to 5vw right grid)
          ==================================================================== */}
       <header
         role="banner"
-        className="fixed top-0 left-0 right-0 z-50 px-[4vw] py-3.5 sm:py-4 flex items-center justify-end pointer-events-none gap-3"
+        className={`fixed top-0 left-0 right-0 z-50 px-5 sm:px-8 lg:px-[5vw] py-3.5 sm:py-4 flex items-center justify-end pointer-events-none gap-3 transition-opacity duration-300 ${
+          inspectedPlanet ? 'opacity-0' : 'opacity-100'
+        }`}
       >
         {/* Right Minimal Planet Status + Penguin/Antarctic Companion Switcher */}
-        <div className="pointer-events-auto flex items-center rounded-full border border-candy-gold/25 bg-[#0D0818]/82 backdrop-blur-md divide-x divide-candy-gold/20 text-[10px] font-mono tracking-[0.16em] uppercase shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
+        <div
+          className={`${
+            inspectedPlanet ? 'pointer-events-none' : 'pointer-events-auto'
+          } flex items-center rounded-full border border-candy-gold/25 bg-[#0D0818]/86 backdrop-blur-md divide-x divide-candy-gold/20 text-[10px] font-mono tracking-[0.16em] uppercase shadow-[0_6px_24px_rgba(0,0,0,0.45)]`}
+        >
           <div className="flex items-center gap-2 px-3 py-1.5">
             <span
               className="w-1.5 h-1.5 rounded-full"
@@ -920,37 +1078,39 @@ export default function App() {
       </header>
 
       {/* ====================================================================
-          LAYER 5 (z-60): FIXED TOP-RIGHT QUICK NAVIGATION BAR (eightythree-design.de)
+          LAYER 5 (z-60): FIXED TOP-RIGHT QUICK NAVIGATION BAR (Aligned flush with Header & Columns)
          ==================================================================== */}
       <nav
         aria-label="Direct Orbital Navigation"
-        className="fixed z-[60] right-[4vw] left-[4vw] sm:left-auto top-[54px] sm:top-[64px] pointer-events-auto flex items-center justify-end gap-1.5 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0"
+        className={`fixed z-[60] right-5 sm:right-8 lg:right-[5vw] left-5 sm:left-auto top-[52px] sm:top-[60px] flex items-center justify-end gap-1.5 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 transition-opacity duration-300 ${
+          inspectedPlanet ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+        }`}
       >
         {/* Sectors Dropdown */}
         <details ref={detailsRef} className="relative shrink-0">
-          <summary className="list-none cursor-pointer px-3 py-1.5 border border-candy-gold/55 bg-[#0D0818]/85 backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] text-candy-goldLight hover:border-candy-gold hover:text-white uppercase select-none transition-colors">
+          <summary className="list-none cursor-pointer px-3 py-1.5 border border-candy-gold/55 bg-[#0D0818]/88 backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] text-candy-goldLight hover:border-candy-gold hover:text-white uppercase select-none transition-colors">
             SECTORS ▾
           </summary>
-          <div className="absolute right-0 mt-1.5 w-48 border border-candy-gold/30 bg-[#0E091A]/95 backdrop-blur-xl py-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.75)]">
+          <div className="absolute right-0 mt-1.5 w-60 border border-candy-gold/30 bg-[#0E091A]/96 backdrop-blur-xl py-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.78)]">
             {PLANET_SECTORS.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => scrollToStation(idx)}
-                className={`w-full px-3 py-2 flex items-center justify-between text-left font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                className={`w-full px-3.5 py-2 flex items-center justify-between gap-4 text-left font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
                   activeIndex === idx
                     ? 'bg-candy-gold/15 text-candy-goldLight font-semibold'
                     : 'text-text-muted hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 whitespace-nowrap">
                   <span
-                    className="w-2 h-2 rounded-full"
+                    className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: s.color, boxShadow: `0 0 8px ${s.color}` }}
                   />
                   {s.number} · {s.label}
                 </span>
-                <span className="text-[9px] opacity-70">{s.planet}</span>
+                <span className="text-[9px] opacity-75 whitespace-nowrap">{s.planet}</span>
               </button>
             ))}
           </div>
@@ -959,7 +1119,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(3)}
-          className="shrink-0 px-3 py-1.5 border border-white/18 bg-[#0D0818]/80 backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] text-text-main hover:border-candy-strawberry hover:text-candy-strawberry uppercase transition-colors"
+          className="shrink-0 px-3 py-1.5 border border-white/18 bg-[#0D0818]/85 backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] text-text-main hover:border-candy-strawberry hover:text-candy-strawberry uppercase transition-colors"
         >
           PROJECTS
         </button>
@@ -980,12 +1140,16 @@ export default function App() {
         activeIndex={activeIndex}
         progressFillRef={progressFillRef}
         onSelectStation={scrollToStation}
+        hidden={Boolean(inspectedPlanet)}
       />
 
       {/* ====================================================================
           LAYER 7 (z-55..58): KYH.IO GILDED CURSOR + PHYSICS COMPANION
          ==================================================================== */}
-      <CustomCursor companionMode={companionMode} />
+      <CustomCursor
+        companionMode={companionMode}
+        suppressCompanion={Boolean(inspectedPlanet)}
+      />
     </div>
   );
 }

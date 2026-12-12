@@ -96,7 +96,7 @@ function createSnowflakes(count = 54) {
   return flakes;
 }
 
-export const CustomCursor = ({ companionMode = 'penguin' }) => {
+export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = false }) => {
   const [enabled] = useState(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return (
@@ -125,11 +125,16 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
   const burstCanvasRef = useRef(null);
 
   const companionModeRef = useRef(companionMode);
+  const suppressRef = useRef(suppressCompanion);
   const antarcticRef = useRef(false);
 
   useEffect(() => {
     companionModeRef.current = companionMode;
   }, [companionMode]);
+
+  useEffect(() => {
+    suppressRef.current = suppressCompanion;
+  }, [suppressCompanion]);
 
   useEffect(() => {
     antarcticRef.current = antarcticActive;
@@ -335,6 +340,8 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
       st.my = e.clientY;
       st.idleTimer = 0;
 
+      if (suppressRef.current) return;
+
       const isIce = antarcticRef.current;
       spawnBurst(e.clientX, e.clientY, 14, isIce);
 
@@ -390,11 +397,12 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
 
       const mode = companionModeRef.current;
       const isPenguin = mode === 'penguin' || mode === 'antarctic';
-      const isAntarctic = isPenguin && antarcticRef.current;
+      const isAntarctic = !suppressRef.current && isPenguin && antarcticRef.current;
 
-      // Smooth fade for Antarctic Snowfall
+      // Smooth fade for Antarctic Snowfall (immediately cleared during full-view planet inspection!)
       const targetSnow = isAntarctic ? 1 : 0;
-      snowAlphaRef.current += (targetSnow - snowAlphaRef.current) * Math.min(1, dt * 2.2);
+      const snowRate = suppressRef.current ? 12.0 : 2.2;
+      snowAlphaRef.current += (targetSnow - snowAlphaRef.current) * Math.min(1, dt * snowRate);
 
       // 1. Update & Draw Confetti/Ice Burst + Antarctic Falling Snowflakes
       const burstCanvas = burstCanvasRef.current;
@@ -482,7 +490,7 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
 
       // 2. Companion Kinematics (exact kyh.io steering + belly slide + Verlet scarf)
       if (companionGroupRef.current) {
-        if (!st.hasPointer || mode === 'off') {
+        if (!st.hasPointer || mode === 'off' || suppressRef.current) {
           companionGroupRef.current.style.opacity = '0';
           if (bubblePosRef.current) bubblePosRef.current.style.opacity = '0';
         } else {
@@ -505,8 +513,11 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
             st.backY /= bl;
           }
 
-          const targetX = st.mx + st.backX * 64;
-          const targetY = st.my + 42.5 + st.backY * 14;
+          const rawTargetX = st.mx + st.backX * 64;
+          const rawTargetY = st.my + 42.5 + st.backY * 14;
+          // Keep companion cleanly clear of the fixed top header and bottom orbital nav labels
+          const targetX = Math.max(36, Math.min(window.innerWidth - 36, rawTargetX));
+          const targetY = Math.max(96, Math.min(window.innerHeight - 86, rawTargetY));
           const dx = targetX - st.x;
           const dy = targetY - st.y;
           const dist = Math.hypot(dx, dy);
@@ -735,11 +746,11 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
 
   return (
     <>
-      {/* Subtle Antarctic Aurora Australis Shimmer Overlay (appears sometimes for penguin!) */}
+      {/* Subtle Antarctic Aurora Australis Shimmer Overlay (hidden during full-view planet inspection!) */}
       <div
         aria-hidden="true"
-        className={`antarctic-aurora pointer-events-none fixed inset-x-0 top-0 h-[36vh] z-[9] transition-opacity duration-[1600ms] ${
-          showAntarctic ? 'opacity-100' : 'opacity-0'
+        className={`antarctic-aurora pointer-events-none fixed inset-x-0 top-0 h-[36vh] z-[9] transition-opacity duration-[900ms] ${
+          !suppressCompanion && showAntarctic ? 'opacity-100' : 'opacity-0'
         }`}
       />
 
@@ -750,9 +761,11 @@ export const CustomCursor = ({ companionMode = 'penguin' }) => {
         aria-hidden="true"
       />
 
-      {/* kyh.io ThemeFollower Physics SVG Companion Overlay */}
+      {/* kyh.io ThemeFollower Physics SVG Companion Overlay (cleanly hidden during 3D Planet Interior Inspection) */}
       <svg
-        className="pointer-events-none fixed inset-0 z-[55] w-full h-full overflow-hidden"
+        className={`pointer-events-none fixed inset-0 z-[55] w-full h-full overflow-hidden transition-opacity duration-200 ${
+          suppressCompanion ? 'opacity-0' : 'opacity-100'
+        }`}
         aria-hidden="true"
       >
         <defs>

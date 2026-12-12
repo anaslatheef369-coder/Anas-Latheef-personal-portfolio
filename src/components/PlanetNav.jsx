@@ -81,94 +81,90 @@ export const PLANET_SECTORS = [
   },
 ];
 
-export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation }) => {
+export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidden = false }) => {
   const total = PLANET_SECTORS.length;
 
   return (
     <nav
       aria-label="Planetary Orbital Progress Rail"
-      className="fixed bottom-0 left-0 right-0 z-40 h-[74px] pointer-events-none select-none flex items-center"
+      className={`fixed bottom-0 left-0 right-0 z-40 h-[74px] pointer-events-none select-none flex items-center transition-opacity duration-300 ${
+        hidden ? 'opacity-0' : 'opacity-100'
+      }`}
       style={{
         background:
-          'linear-gradient(0deg, rgba(7,5,14,0.94) 0%, rgba(7,5,14,0.62) 62%, rgba(7,5,14,0) 100%)',
+          'linear-gradient(0deg, rgba(7,5,14,0.95) 0%, rgba(7,5,14,0.68) 62%, rgba(7,5,14,0) 100%)',
       }}
     >
-      <div className="relative w-full mx-[4vw] px-3 sm:px-6 pointer-events-auto">
-        {/* Track Base Line */}
-        <div className="relative h-[2px] w-full bg-white/12 rounded-full">
-          {/* Multi-Stop Candy Gradient Masked Fill (eightythree-design.de exact technique) */}
-          <div
-            ref={progressFillRef}
-            className="absolute inset-y-0 left-0 overflow-hidden rounded-full"
-            style={{ width: '0%' }}
-          >
+      <div
+        className={`relative w-full px-5 sm:px-8 lg:px-[5vw] ${
+          hidden ? 'pointer-events-none' : 'pointer-events-auto'
+        }`}
+      >
+        {/* Inner padded track so outer labels ("01 HOME", "06 NEPTUNE") sit dead-center beneath their dots */}
+        <div className="px-6 sm:px-9">
+          {/* Track Base Line */}
+          <div className="relative h-[2px] w-full bg-white/12 rounded-full">
+            {/* Pixel-exact full-width multi-stop candy gradient revealed via clip-path */}
             <div
-              className="h-full"
+              ref={progressFillRef}
+              className="absolute inset-0 rounded-full will-change-[clip-path]"
               style={{
-                width: 'calc(92vw - 24px)',
+                clipPath: 'inset(0 100% 0 0)',
                 background:
                   'linear-gradient(90deg, #FFD24C 0%, #57B8FF 20%, #FFD24C 40%, #FF5C8D 60%, #FF8C42 80%, #9B87FF 100%)',
                 boxShadow: '0 0 12px rgba(255, 210, 76, 0.7)',
               }}
             />
-          </div>
 
-          {/* 6 Interactive Planet Node Stops */}
-          {PLANET_SECTORS.map((sector, idx) => {
-            const pct = (idx / (total - 1)) * 100;
-            const isActive = activeIndex === idx;
-            const isPassed = idx <= activeIndex;
+            {/* 6 Interactive Planet Node Stops */}
+            {PLANET_SECTORS.map((sector, idx) => {
+              const pct = (idx / (total - 1)) * 100;
+              const isActive = activeIndex === idx;
+              const isPassed = idx <= activeIndex;
 
-            return (
-              <button
-                key={sector.id}
-                type="button"
-                onClick={() => onSelectStation(idx)}
-                aria-label={`Warp to ${sector.number} ${sector.planet} — ${sector.label}`}
-                style={{ left: `${pct}%` }}
-                className="group absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus:outline-none py-3 px-2"
-              >
-                {/* Glowing Circular Planet Node */}
-                <span
-                  className={`block rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'w-3.5 h-3.5 scale-110'
-                      : 'w-2.5 h-2.5 group-hover:scale-125'
-                  }`}
-                  style={{
-                    background: isPassed ? sector.color : 'rgba(255,249,242,0.22)',
-                    boxShadow: isActive
-                      ? `0 0 0 4px rgba(255, 210, 76, 0.18), 0 0 16px ${sector.color}`
-                      : isPassed
-                        ? `0 0 8px ${sector.color}`
-                        : 'none',
-                  }}
-                />
-
-                {/* Monospace Station Label Below Node (desktop: all shown; mobile: active only) */}
-                <span
-                  className={`absolute top-[33px] whitespace-nowrap font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-300 ${
-                    isActive
-                      ? 'text-candy-goldLight font-semibold opacity-100'
-                      : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'
-                  }`}
-                  style={{
-                    transform:
-                      idx === 0
-                        ? 'translateX(28%)'
-                        : idx === total - 1
-                          ? 'translateX(-28%)'
-                          : 'none',
-                  }}
+              return (
+                <button
+                  key={sector.id}
+                  type="button"
+                  onClick={() => onSelectStation(idx)}
+                  aria-label={`Warp to ${sector.number} ${sector.planet} — ${sector.label}`}
+                  style={{ left: `${pct}%` }}
+                  className="group absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus:outline-none py-3 px-2"
                 >
-                  <span style={{ color: isActive ? sector.color : undefined }} className="mr-1">
-                    {sector.number}
+                  {/* Glowing Circular Planet Node */}
+                  <span
+                    className={`block rounded-full transition-all duration-300 ${
+                      isActive
+                        ? 'w-3.5 h-3.5 scale-110'
+                        : 'w-2.5 h-2.5 group-hover:scale-125'
+                    }`}
+                    style={{
+                      background: isPassed ? sector.color : 'rgba(255,249,242,0.22)',
+                      boxShadow: isActive
+                        ? `0 0 0 4px rgba(255, 210, 76, 0.18), 0 0 16px ${sector.color}`
+                        : isPassed
+                          ? `0 0 8px ${sector.color}`
+                          : 'none',
+                    }}
+                  />
+
+                  {/* Perfectly centered Monospace Station Label Below Node */}
+                  <span
+                    className={`absolute top-[33px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] tracking-[0.15em] uppercase transition-colors duration-300 ${
+                      isActive
+                        ? 'text-candy-goldLight font-semibold opacity-100'
+                        : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'
+                    }`}
+                  >
+                    <span style={{ color: isActive ? sector.color : undefined }} className="mr-1">
+                      {sector.number}
+                    </span>
+                    {sector.shortLabel}
                   </span>
-                  {sector.shortLabel}
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </nav>

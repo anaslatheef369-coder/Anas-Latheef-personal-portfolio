@@ -1,7 +1,10 @@
-import React, { useRef, useMemo, useEffect } from 'react';
+import React, { useRef, useMemo, useEffect, useCallback } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Points, PointMaterial } from '@react-three/drei';
+import { PlanetFocus3D } from './PlanetFocus3D';
+import { PLANET_FOCUS_DATA } from './PlanetFocusData';
+import { stepSpring } from '../lib/spring';
 
 // ============================================================================
 // GLSL 3D SIMPLEX NOISE + PHOTOREALISTIC PLANETARY & SOLAR SHADERS (0ms CPU!)
@@ -707,6 +710,13 @@ const _tmpLook = new THREE.Vector3();
 const _tmpSunPos = new THREE.Vector3();
 const _tmpPlanetCenter = new THREE.Vector3();
 const _tmpPinProj = new THREE.Vector3();
+const _inspectCam = new THREE.Vector3(0, 0, 6.2);
+const _inspectLook = new THREE.Vector3(0, 0, 0);
+const _pickRaycaster = new THREE.Raycaster();
+const _pickNdc = new THREE.Vector2();
+const _pickWorldPos = new THREE.Vector3();
+const _pickClosest = new THREE.Vector3();
+const _pickProj = new THREE.Vector3();
 
 // ============================================================================
 // REUSABLE SHADER-DRIVEN REALISTIC PLANET MESH
@@ -916,7 +926,7 @@ const ShaderPlanet = ({
 };
 
 // ============================================================================
-// ORBITING PLANET INSIDE THE HERO 3D SOLAR SYSTEM
+// ORBITING PLANET INSIDE THE HERO 3D SOLAR SYSTEM (INTERACTIVE HOVER + CLICK!)
 // ============================================================================
 const OrbitingHeroPlanet = ({
   planet,
@@ -934,8 +944,13 @@ const OrbitingHeroPlanet = ({
   orbitTint = '#FFD24C',
   sunRef,
   speedRef,
+  registerBody,
+  hoveredPlanetRef,
 }) => {
   const orbitRef = useRef();
+  const anchorRef = useRef();
+  const orbitMatRef = useRef();
+  const reticleRef = useRef();
 
   useEffect(() => {
     if (orbitRef.current) {
@@ -943,10 +958,32 @@ const OrbitingHeroPlanet = ({
     }
   }, [initialAngle]);
 
-  useFrame((_, delta) => {
+  useEffect(() => {
+    if (!registerBody) return undefined;
+    return registerBody(planet, anchorRef, size);
+  }, [registerBody, planet, size]);
+
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05) * (speedRef ? speedRef.current : 1);
     if (orbitRef.current) {
       orbitRef.current.rotation.y += dt * orbitSpeed;
+    }
+    const isHovered = hoveredPlanetRef?.current === planet;
+    if (orbitMatRef.current) {
+      const targetOp = isHovered ? 0.68 : 0.22;
+      orbitMatRef.current.opacity = THREE.MathUtils.lerp(orbitMatRef.current.opacity, targetOp, 0.14);
+    }
+    if (anchorRef.current) {
+      const targetScale = isHovered ? 1.18 : 1.0;
+      const nextScale = THREE.MathUtils.lerp(anchorRef.current.scale.x, targetScale, 0.16);
+      anchorRef.current.scale.setScalar(nextScale);
+    }
+    if (reticleRef.current) {
+      reticleRef.current.visible = isHovered;
+      if (isHovered) {
+        reticleRef.current.quaternion.copy(state.camera.quaternion);
+        reticleRef.current.rotation.z += state.clock.elapsedTime * 0.9;
+      }
     }
   });
 
@@ -954,8 +991,9 @@ const OrbitingHeroPlanet = ({
     <group>
       {/* Crisp Luminous Keplerian Orbital Track */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[orbitRadius, 0.0045, 8, 140]} />
+        <torusGeometry args={[orbitRadius, 0.0048, 8, 140]} />
         <meshBasicMaterial
+          ref={orbitMatRef}
           color={orbitTint}
           transparent
           opacity={0.22}
@@ -965,7 +1003,7 @@ const OrbitingHeroPlanet = ({
       </mesh>
 
       <group ref={orbitRef}>
-        <group position={[orbitRadius, 0, 0]}>
+        <group ref={anchorRef} position={[orbitRadius, 0, 0]}>
           <ShaderPlanet
             planet={planet}
             radius={size}
@@ -980,6 +1018,18 @@ const OrbitingHeroPlanet = ({
             pointLightRef={sunRef}
             speedRef={speedRef}
           />
+          {/* Luminous Targeting Reticle Ring shown smoothly on planet hover */}
+          <mesh ref={reticleRef} visible={false}>
+            <ringGeometry args={[size * 1.42, size * 1.58, 48]} />
+            <meshBasicMaterial
+              color="#FFD24C"
+              transparent
+              opacity={0.92}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
         </group>
       </group>
     </group>
@@ -1026,13 +1076,31 @@ const InstancedAsteroidBelt = ({ inner = 2.86, outer = 3.24, count = 420, speedR
 
 // ============================================================================
 // HERO-INTEGRATED REALISTIC 3D SOLAR SYSTEM (SUN + 8 PLANETS + ASTEROID BELT)
+// Supports real-time 3D hover targeting + click-to-open interior cutaway!
 // ============================================================================
-const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
+const HeroSolarSystem = ({
+  speedRef,
+  heroOrbitRef,
+  scrollStateRef,
+  pointerNdcRef,
+  inspectedPlanet,
+  onSelectPlanet,
+  planetClickRef,
+  hoverTooltipRef,
+  hoverTitleRef,
+  hoverSubRef,
+  heroSurfaceRef,
+}) => {
   const systemRef = useRef();
   const sunMeshRef = useRef();
   const sunMatRef = useRef();
+  const sunReticleRef = useRef();
   const coronaInnerRef = useRef();
   const coronaOuterRef = useRef();
+  const hitBodiesRef = useRef({});
+  const hoveredPlanetRef = useRef(null);
+  const lastHoverIdRef = useRef(null);
+  const lastClickSeqRef = useRef(0);
 
   const sunUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
   const coronaInnerUniforms = useMemo(
@@ -1054,22 +1122,156 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
     []
   );
 
+  // Register the Sun as clickable alongside the 8 planets
+  const registerBody = useCallback((id, ref, size) => {
+    const bodies = hitBodiesRef.current;
+    bodies[id] = { ref, size };
+    return () => {
+      delete bodies[id];
+    };
+  }, []);
+
+  useEffect(() => registerBody('sun', sunMeshRef, 0.94), [registerBody]);
+
+  // Reusable zero-GC ray-sphere picker against Sun + all 8 orbiting planets
+  const pickCelestialAtNdc = (ndcX, ndcY, camera) => {
+    _pickNdc.set(ndcX, ndcY);
+    _pickRaycaster.setFromCamera(_pickNdc, camera);
+    const ray = _pickRaycaster.ray;
+    const sysScale = systemRef.current ? systemRef.current.scale.x : 0.74;
+
+    let bestId = null;
+    let bestCamDist = Infinity;
+    const bodies = hitBodiesRef.current;
+
+    for (const key in bodies) {
+      const entry = bodies[key];
+      if (!entry?.ref?.current) continue;
+      entry.ref.current.getWorldPosition(_pickWorldPos);
+      // Generous hit-sphere radius so small inner planets (Mercury/Mars) are effortless to click!
+      const worldR =
+        key === 'sun'
+          ? entry.size * sysScale * 0.96
+          : Math.max(entry.size * sysScale * 1.75, 0.25);
+
+      ray.closestPointToPoint(_pickWorldPos, _pickClosest);
+      const perpDist = _pickClosest.distanceTo(_pickWorldPos);
+      if (perpDist <= worldR) {
+        const camDist = camera.position.distanceTo(_pickWorldPos);
+        // Prefer smaller foreground planet over Sun if both intersect closely
+        const priorityBias = key === 'sun' ? 0.45 : 0;
+        if (camDist + priorityBias < bestCamDist) {
+          bestCamDist = camDist + priorityBias;
+          bestId = key;
+        }
+      }
+    }
+    return bestId;
+  };
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const elapsed = state.clock.elapsedTime;
-    const speed = speedRef ? speedRef.current : 1;
+    const isInspecting = Boolean(inspectedPlanet);
+    const baseSpeed = speedRef ? speedRef.current : 1;
+    // Gently slow solar system orbits into a tranquil cosmic backdrop while inspecting a planet's core
+    const effectiveSpeed = isInspecting ? 0.08 : baseSpeed;
 
-    if (sunMatRef.current) sunMatRef.current.uniforms.uTime.value = elapsed * Math.max(0.25, speed);
+    if (sunMatRef.current) sunMatRef.current.uniforms.uTime.value = elapsed * Math.max(0.25, effectiveSpeed);
     if (coronaInnerRef.current) coronaInnerRef.current.uniforms.uTime.value = elapsed;
     if (coronaOuterRef.current) coronaOuterRef.current.uniforms.uTime.value = elapsed * 0.8;
-    if (sunMeshRef.current) sunMeshRef.current.rotation.y += dt * 0.08 * speed;
+    if (sunMeshRef.current) sunMeshRef.current.rotation.y += dt * 0.08 * effectiveSpeed;
 
-    // Smooth inertia drag-to-orbit directly inside the Hero (never captures scroll wheel!)
-    if (systemRef.current && heroOrbitRef?.current) {
-      const targetRotX = 0.44 + heroOrbitRef.current.pitch;
-      const targetRotY = heroOrbitRef.current.yaw;
-      systemRef.current.rotation.x = THREE.MathUtils.lerp(systemRef.current.rotation.x, targetRotX, 0.08);
-      systemRef.current.rotation.y = THREE.MathUtils.lerp(systemRef.current.rotation.y, targetRotY, 0.08);
+    // Smoothly recede & cleanly hide the Hero Solar System while inspecting a full-view planet!
+    if (systemRef.current) {
+      const targetPosX = isInspecting ? 2.6 : 2.05;
+      const targetPosY = isInspecting ? 0.08 : 0.08;
+      const targetPosZ = isInspecting ? -18.0 : -1.35;
+      const targetScale = isInspecting ? 0.01 : 0.74;
+      const lerpF = 1 - Math.exp(-(isInspecting ? 9.5 : 6.5) * dt);
+
+      systemRef.current.position.x = THREE.MathUtils.lerp(systemRef.current.position.x, targetPosX, lerpF);
+      systemRef.current.position.y = THREE.MathUtils.lerp(systemRef.current.position.y, targetPosY, lerpF);
+      systemRef.current.position.z = THREE.MathUtils.lerp(systemRef.current.position.z, targetPosZ, lerpF);
+      const nextS = THREE.MathUtils.lerp(systemRef.current.scale.x, targetScale, lerpF);
+      systemRef.current.scale.setScalar(nextS);
+      systemRef.current.visible = !isInspecting || nextS > 0.05;
+
+      if (heroOrbitRef?.current) {
+        const targetRotX = 0.44 + heroOrbitRef.current.pitch;
+        const targetRotY = heroOrbitRef.current.yaw;
+        systemRef.current.rotation.x = THREE.MathUtils.lerp(systemRef.current.rotation.x, targetRotX, 0.08);
+        systemRef.current.rotation.y = THREE.MathUtils.lerp(systemRef.current.rotation.y, targetRotY, 0.08);
+      }
+    }
+
+    // Real-time hover & click picking ONLY while on Hero and not already inside the cutaway inspector
+    const onHero = !scrollStateRef?.current || scrollStateRef.current.current < 0.09;
+    if (!isInspecting && onHero) {
+      // 1. Check incoming planet click event
+      if (planetClickRef?.current && planetClickRef.current.seq !== lastClickSeqRef.current) {
+        lastClickSeqRef.current = planetClickRef.current.seq;
+        const hit = pickCelestialAtNdc(
+          planetClickRef.current.ndcX,
+          planetClickRef.current.ndcY,
+          state.camera
+        );
+        if (hit && onSelectPlanet) {
+          onSelectPlanet(hit);
+        }
+      }
+
+      // 2. Live hover targeting + 3D projected tooltip
+      const px = pointerNdcRef?.current?.x ?? 0;
+      const py = pointerNdcRef?.current?.y ?? 0;
+      const hoverId = pickCelestialAtNdc(px, py, state.camera);
+      hoveredPlanetRef.current = hoverId;
+
+      if (sunReticleRef.current) {
+        const sunHover = hoverId === 'sun';
+        sunReticleRef.current.visible = sunHover;
+        if (sunHover) {
+          sunReticleRef.current.quaternion.copy(state.camera.quaternion);
+        }
+      }
+
+      if (heroSurfaceRef?.current) {
+        heroSurfaceRef.current.style.cursor = hoverId ? 'pointer' : '';
+      }
+
+      if (hoverTooltipRef?.current) {
+        if (hoverId && hitBodiesRef.current[hoverId]?.ref?.current) {
+          hitBodiesRef.current[hoverId].ref.current.getWorldPosition(_pickWorldPos);
+          _pickProj.copy(_pickWorldPos).project(state.camera);
+          const halfW = state.size.width * 0.5;
+          const halfH = state.size.height * 0.5;
+          const sx = Math.max(90, Math.min(state.size.width - 210, _pickProj.x * halfW + halfW + 18));
+          const sy = Math.max(92, Math.min(state.size.height - 110, -_pickProj.y * halfH + halfH - 22));
+          hoverTooltipRef.current.style.opacity = '1';
+          hoverTooltipRef.current.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+
+          if (lastHoverIdRef.current !== hoverId) {
+            lastHoverIdRef.current = hoverId;
+            const info = PLANET_FOCUS_DATA[hoverId];
+            if (info) {
+              if (hoverTitleRef?.current) {
+                hoverTitleRef.current.textContent = `${info.name.toUpperCase()} · ${info.distanceAu}`;
+              }
+              if (hoverSubRef?.current) {
+                hoverSubRef.current.textContent = 'CLICK FOR FULL HD VIEW';
+              }
+            }
+          }
+        } else {
+          hoverTooltipRef.current.style.opacity = '0';
+          lastHoverIdRef.current = null;
+        }
+      }
+    } else {
+      hoveredPlanetRef.current = null;
+      if (sunReticleRef.current) sunReticleRef.current.visible = false;
+      if (hoverTooltipRef?.current) hoverTooltipRef.current.style.opacity = '0';
+      if (heroSurfaceRef?.current) heroSurfaceRef.current.style.cursor = '';
     }
   });
 
@@ -1083,6 +1285,19 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
           vertexShader={COMMON_VERTEX}
           fragmentShader={SUN_FRAGMENT}
           uniforms={sunUniforms}
+        />
+      </mesh>
+
+      {/* Sun Hover Targeting Reticle */}
+      <mesh ref={sunReticleRef} visible={false}>
+        <ringGeometry args={[1.08, 1.15, 64]} />
+        <meshBasicMaterial
+          color="#FFF0A6"
+          transparent
+          opacity={0.85}
+          side={THREE.DoubleSide}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
         />
       </mesh>
 
@@ -1132,6 +1347,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#FFD24C"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 2. Venus */}
@@ -1147,6 +1364,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#FFD24C"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 3. Earth + Clouds + Night City Lights + Moon */}
@@ -1165,6 +1384,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#57B8FF"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 4. Mars */}
@@ -1181,6 +1402,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#FF5C8D"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 3D Instanced Rocky Asteroid Belt */}
@@ -1200,6 +1423,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#FF8C42"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 6. Saturn + Real Shadowed Cassini Rings */}
@@ -1217,6 +1442,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#FFD24C"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 7. Uranus (98° axial tilt + vertical ice ring) */}
@@ -1234,6 +1461,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#38F2D6"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
 
       {/* 8. Neptune + Adams Ring */}
@@ -1251,6 +1480,8 @@ const HeroSolarSystem = ({ speedRef, heroOrbitRef }) => {
         orbitTint="#9B87FF"
         sunRef={sunMeshRef}
         speedRef={speedRef}
+        registerBody={registerBody}
+        hoveredPlanetRef={hoveredPlanetRef}
       />
     </group>
   );
@@ -1314,16 +1545,20 @@ const StationPlanet = ({
 
 // ============================================================================
 // HERO OPENING 3D BEVELED CUBE ASSEMBLY -> HOLD & GLINT -> 3D FLIP REVEAL INTO "ANAS LATHEEF"
-// - Exact orthogonal voxel grid matching rendered "ANAS" & "LATHEEF" strokes
+// - Camera-view-plane-locked orthogonal voxel grid matching rendered "ANAS" & "LATHEEF"
+//   down to sub-pixel precision on initial load, mouse parallax, resize, and click-replay!
 // - Cubes fly in from dramatic 3D Z-depth spinning on 3 axes (270° -> 0°), locking flush
 //   into a razor-sharp 3D metallic/glass cube sculpture of "ANAS LATHEEF"
 // - Frame-locked left-to-right 90° 3D cube flip-dissolve reveals razor-sharp ALL CAPS text!
 // ============================================================================
-const MAX_CUBES = 900;
+const MAX_CUBES = 1350;
 const _bDummy = new THREE.Object3D();
-const _bUnproj = new THREE.Vector3();
-const _bUnproj2 = new THREE.Vector3();
-const _bRayDir = new THREE.Vector3();
+const _bCamPos = new THREE.Vector3();
+const _bCamRight = new THREE.Vector3();
+const _bCamUp = new THREE.Vector3();
+const _bCamFwd = new THREE.Vector3();
+const _bLocalEuler = new THREE.Euler();
+const _bLocalQuat = new THREE.Quaternion();
 
 function createCubeIntroPool() {
   let seed = 551923;
@@ -1334,24 +1569,19 @@ function createCubeIntroPool() {
 
   const arr = [];
   for (let i = 0; i < MAX_CUBES; i++) {
-    // Dramatic 3D perspective launch scatter across X, Y, and deep Z (in front & behind plane)
+    // Dramatic 3D perspective launch scatter in camera-relative NDC & depth offsets
     const ang = rand() * Math.PI * 2;
-    const dist = 1.6 + rand() * 3.2;
-    const sx = -2.0 + Math.cos(ang) * dist * 1.15;
-    const sy = 0.72 + Math.sin(ang) * dist * 0.82;
-    const sz = -1.8 + rand() * 5.2;
-
+    const dist = 0.42 + rand() * 0.92;
     arr.push({
-      sx,
-      sy,
-      sz,
-      tx: -2.2,
-      ty: 0.7,
-      tz: 1.15,
+      sxNdc: -0.45 + Math.cos(ang) * dist * 1.05,
+      syNdc: 0.06 + Math.sin(ang) * dist * 0.85,
+      startDepthOff: -1.45 + rand() * 3.6,
+      ndcX: 0,
+      ndcY: 0,
       normX: 0,
       normY: 0,
       active: false,
-      // Starting 3D tumble angles (smoothly unwind to exact 0,0,0 flush lock!)
+      // Starting 3D tumble angles (smoothly unwind to exact 0,0,0 screen-flush lock!)
       rotX0: (rand() < 0.5 ? 1 : -1) * (Math.PI * 1.2 + rand() * Math.PI * 1.4),
       rotY0: (rand() < 0.5 ? 1 : -1) * (Math.PI * 1.4 + rand() * Math.PI * 1.4),
       rotZ0: (rand() < 0.5 ? 1 : -1) * (Math.PI * 0.6 + rand() * Math.PI * 0.9),
@@ -1362,14 +1592,19 @@ function createCubeIntroPool() {
   return arr;
 }
 
-const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef, revealElRef }) => {
+const TemryshBubbleField3D = ({
+  scrollStateRef,
+  bubblePulseRef,
+  letterTargetsRef,
+  revealElRef,
+  hidden = false,
+}) => {
   const meshRef = useRef();
   const geoRef = useRef();
   const matRef = useRef();
   const cubesRef = useRef(null);
   const flashArrayRef = useRef(null);
   const tintArrayRef = useRef(null);
-  const cubeSizeRef = useRef(0.055);
   const activeCountRef = useRef(0);
   const startClockRef = useRef(null);
   const targetsBoundVersionRef = useRef(-1);
@@ -1405,11 +1640,7 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       cubesRef.current = createCubeIntroPool();
     }
     const cubes = cubesRef.current;
-
     const now = state.clock.elapsedTime;
-    if (startClockRef.current === null) {
-      startClockRef.current = now;
-    }
 
     // Replay full 3D cube spin-lock & flip-reveal whenever user clicks "ANAS LATHEEF"
     if (bubblePulseRef?.current && bubblePulseRef.current.count !== lastPulseRef.current) {
@@ -1418,14 +1649,38 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       targetsBoundVersionRef.current = -1;
     }
 
-    const elapsed = now - startClockRef.current;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // 1. Completely finished OR scrolled past Hero -> hide all cubes, keep crisp typography 100% revealed!
-    if (prefersReduced || scrollStateRef.current.current > 0.16 || elapsed > 3.15) {
+    // 1. Bind latest screen-space NDC glyph points whenever fonts/layout update
+    const targetData = letterTargetsRef?.current;
+    if (targetData && targetData.points.length > 0 && targetsBoundVersionRef.current !== targetData.version) {
+      targetsBoundVersionRef.current = targetData.version;
+      const pts = targetData.points;
+      const count = Math.min(MAX_CUBES, pts.length);
+      activeCountRef.current = count;
+      for (let i = 0; i < MAX_CUBES; i++) {
+        const c = cubes[i];
+        if (i < count) {
+          const pt = pts[i];
+          c.ndcX = pt.ndcX;
+          c.ndcY = pt.ndcY;
+          c.normX = pt.normX;
+          c.normY = pt.normY;
+          c.active = true;
+        } else {
+          c.active = false;
+        }
+      }
+      if (startClockRef.current === null) {
+        startClockRef.current = now;
+      }
+    }
+
+    // Wait until glyph targets have been sampled on initial load before starting the clock
+    if (hidden || prefersReduced || scrollStateRef.current.current > 0.16) {
       if (meshRef.current) meshRef.current.visible = false;
       if (revealElRef?.current) {
         revealElRef.current.style.clipPath = 'inset(-8% -8% -8% -8%)';
@@ -1434,63 +1689,48 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       return;
     }
 
-    // 2. Unproject exact orthogonal voxel grid points of "ANAS" & "LATHEEF" + compute exact flush cube size
-    const targetData = letterTargetsRef?.current;
-    if (targetData && targetData.points.length > 0 && targetsBoundVersionRef.current !== targetData.version) {
-      targetsBoundVersionRef.current = targetData.version;
-      const pts = targetData.points;
-      const count = Math.min(MAX_CUBES, pts.length);
-      activeCountRef.current = count;
-
-      const camPos = state.camera.position;
-      const targetPlaneZ = 1.15;
-
-      // Exact world-space width of one voxel grid cell on z = targetPlaneZ (guarantees flush crisp tiling!)
-      const samplePt = pts[0];
-      _bUnproj.set(samplePt.ndcX, samplePt.ndcY, 0.5).unproject(state.camera);
-      _bRayDir.copy(_bUnproj).sub(camPos).normalize();
-      const d1 = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
-      const wx1 = camPos.x + _bRayDir.x * d1;
-
-      _bUnproj2.set(samplePt.ndcX + (targetData.cellNdcW || 0.014), samplePt.ndcY, 0.5).unproject(state.camera);
-      _bRayDir.copy(_bUnproj2).sub(camPos).normalize();
-      const d2 = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
-      const wx2 = camPos.x + _bRayDir.x * d2;
-
-      const cellWorld = Math.max(0.025, Math.min(0.11, Math.abs(wx2 - wx1)));
-      // 0.92 leaves a crisp 8% architectural seam so every single 3D beveled cube reads cleanly!
-      cubeSizeRef.current = cellWorld * 0.92;
-
-      for (let i = 0; i < MAX_CUBES; i++) {
-        const c = cubes[i];
-        if (i < count) {
-          const pt = pts[i];
-          _bUnproj.set(pt.ndcX, pt.ndcY, 0.5).unproject(state.camera);
-          _bRayDir.copy(_bUnproj).sub(camPos).normalize();
-          const distT = (targetPlaneZ - camPos.z) / (_bRayDir.z || -1);
-          c.tx = camPos.x + _bRayDir.x * distT;
-          c.ty = camPos.y + _bRayDir.y * distT;
-          c.tz = targetPlaneZ;
-          c.normX = pt.normX;
-          c.normY = pt.normY;
-          c.active = true;
-        } else {
-          c.active = false;
-        }
-      }
+    const activeCount = activeCountRef.current;
+    if (activeCount === 0 || startClockRef.current === null) {
+      if (meshRef.current) meshRef.current.visible = false;
+      return;
     }
 
-    const activeCount = activeCountRef.current;
-    if (activeCount === 0) return;
+    const elapsed = now - startClockRef.current;
+    if (elapsed > 3.15) {
+      if (meshRef.current) meshRef.current.visible = false;
+      if (revealElRef?.current) {
+        revealElRef.current.style.clipPath = 'inset(-8% -8% -8% -8%)';
+        revealElRef.current.style.opacity = '1';
+      }
+      return;
+    }
 
     if (meshRef.current) meshRef.current.visible = true;
 
-    // 3. Timeline:
-    //    0.00s - 1.55s : Cubes sweep from 3D space spinning (270°->0°) and snap-lock into crisp 3D "ANAS LATHEEF"
-    //    1.55s - 2.00s : Heroic gleaming 3D cube sculpture hold while studio key light sweeps across the facets!
-    //    1.95s - 2.90s : Frame-locked left-to-right 90° 3D cube flip-out revealing razor-sharp ALL CAPS typography!
-    const flipWave = (elapsed - 1.95) / 0.88;
-    const clipRevealPct = Math.max(0, Math.min(1, flipWave));
+    // 2. Read live camera view-plane basis (already updated this frame by UniverseCameraRig!)
+    //    Projecting directly onto a camera-parallel plane guarantees 100% sub-pixel 1:1 lock
+    //    with the HTML <h1> regardless of mouse parallax, camera lookAt angle, or screen aspect!
+    const cam = state.camera;
+    _bCamPos.setFromMatrixPosition(cam.matrixWorld);
+    _bCamRight.setFromMatrixColumn(cam.matrixWorld, 0).normalize();
+    _bCamUp.setFromMatrixColumn(cam.matrixWorld, 1).normalize();
+    _bCamFwd.setFromMatrixColumn(cam.matrixWorld, 2).multiplyScalar(-1).normalize();
+
+    const depth = 4.2;
+    const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov) * 0.5) * depth;
+    const halfW = halfH * cam.aspect;
+    const cellWorld = Math.max(
+      0.018,
+      Math.min(0.095, (targetData?.cellNdcH || 0.018) * halfH)
+    );
+    const baseSize = cellWorld * 0.94;
+
+    // 3. Phase-locked timeline:
+    //    0.00s - 1.48s : Cubes sweep from 3D space spinning (270°->0°) and snap-lock flush into "ANAS LATHEEF"
+    //    1.48s - 1.92s : Heroic gleaming 3D cube sculpture hold while studio key light sweeps across the facets
+    //    1.92s - 2.90s : Column-locked 90° 3D cube flip-out morphing directly into the solid crisp HTML letters!
+    const flipWave = (elapsed - 1.92) / 0.84;
+    const clipRevealPct = Math.max(0, Math.min(1, flipWave - 0.04));
 
     if (revealElRef?.current) {
       if (clipRevealPct <= 0.001) {
@@ -1506,13 +1746,20 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       }
     }
 
-    // Sweeping studio light tracks both the assembly glint AND the crystallization wave
+    // Sweeping studio light locked across the actual h1 NDC span in front of the cube plane
     const sweepT = Math.max(0, Math.min(1, (elapsed - 0.3) / 2.35));
     const smoothSweep = sweepT * sweepT * (3 - 2 * sweepT);
+    const lightNdcX = THREE.MathUtils.lerp(
+      (targetData?.minNdcX ?? -0.92) - 0.08,
+      (targetData?.maxNdcX ?? -0.25) + 0.08,
+      smoothSweep
+    );
+    const lightNdcY = (targetData?.centerNdcY ?? 0.1) + Math.sin(smoothSweep * Math.PI) * 0.14;
+    const lightDepth = depth - 0.85;
     lightPosRef.current.set(
-      THREE.MathUtils.lerp(-4.3, -0.25, smoothSweep),
-      1.1 + Math.sin(smoothSweep * Math.PI) * 0.45,
-      2.35
+      _bCamPos.x + _bCamFwd.x * lightDepth + _bCamRight.x * (lightNdcX * halfW) + _bCamUp.x * (lightNdcY * halfH),
+      _bCamPos.y + _bCamFwd.y * lightDepth + _bCamRight.y * (lightNdcX * halfW) + _bCamUp.y * (lightNdcY * halfH),
+      _bCamPos.z + _bCamFwd.z * lightDepth + _bCamRight.z * (lightNdcX * halfW) + _bCamUp.z * (lightNdcY * halfH)
     );
 
     if (matRef.current) {
@@ -1520,11 +1767,14 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
       matRef.current.uniforms.uTime.value = now;
     }
 
-    // 4. Update every active 3D cube matrix (position, 3D tumble -> flush lock -> 90° flip-out)
+    // 4. Update every active 3D cube matrix in exact camera-parallel screen space
     const mesh = meshRef.current;
     const flashArr = flashArrayRef.current;
-    const baseSize = cubeSizeRef.current;
     if (!mesh) return;
+
+    const basePlaneX = _bCamPos.x + _bCamFwd.x * depth;
+    const basePlaneY = _bCamPos.y + _bCamFwd.y * depth;
+    const basePlaneZ = _bCamPos.z + _bCamFwd.z * depth;
 
     for (let i = 0; i < MAX_CUBES; i++) {
       const c = cubes[i];
@@ -1536,60 +1786,65 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
         continue;
       }
 
-      // Diagonal left-to-right staggered arrival (0.0s .. 1.48s)
-      const arriveDelay = c.normX * 0.34 + c.normY * 0.08 + c.jitterDelay;
-      const arriveT = Math.max(0, Math.min(1, (elapsed - arriveDelay) / 1.05));
-      // Crisp exponential-out magnetic lock-in
+      // Diagonal left-to-right staggered arrival (0.0s .. 1.44s)
+      const arriveDelay = c.normX * 0.32 + c.normY * 0.08 + c.jitterDelay;
+      const arriveT = Math.max(0, Math.min(1, (elapsed - arriveDelay) / 1.0));
       const easeIn = 1 - Math.pow(1 - arriveT, 4);
 
-      const px = THREE.MathUtils.lerp(c.sx, c.tx, easeIn);
-      const py = THREE.MathUtils.lerp(c.sy, c.ty, easeIn);
-      let pz = THREE.MathUtils.lerp(c.sz, c.tz, easeIn);
+      const curNdcX = THREE.MathUtils.lerp(c.sxNdc, c.ndcX, easeIn);
+      const curNdcY = THREE.MathUtils.lerp(c.syNdc, c.ndcY, easeIn);
+      let depthOffset = c.startDepthOff * (1 - easeIn);
 
-      // Smooth 3D rotation unwinding to exact (0, 0, 0) flush grid alignment
+      // Smooth 3D rotation unwinding to exact (0, 0, 0) screen-flush alignment
       let rx = c.rotX0 * (1 - easeIn);
       let ry = c.rotY0 * (1 - easeIn);
       const rz = c.rotZ0 * (1 - easeIn);
 
-      // Subtle lock-in energy flash right as cube clicks into place (arriveT ~ 0.92..1.0)
-      let flashVal = arriveT > 0.82 && arriveT < 1.0 ? Math.sin(((arriveT - 0.82) / 0.18) * Math.PI) * 0.65 : 0;
+      let flashVal =
+        arriveT > 0.82 && arriveT < 1.0 ? Math.sin(((arriveT - 0.82) / 0.18) * Math.PI) * 0.65 : 0;
 
-      // Subtle breathing depth ripple during heroic 3D sculpture hold (1.5s .. 1.95s)
-      if (arriveT >= 1.0 && flipWave < 0.05) {
-        pz += Math.sin(elapsed * 5.0 - c.normX * 6.5) * 0.018;
+      // Subtle breathing depth ripple along camera forward axis during sculpture hold
+      if (arriveT >= 1.0 && flipWave < 0.02) {
+        depthOffset -= Math.sin(elapsed * 5.0 - c.normX * 6.5) * 0.015;
       }
 
-      // Frame-locked 90° 3D cube flip-out wave revealing crisp ALL CAPS typography!
       let sxScale = baseSize * (0.45 + 0.55 * easeIn);
       let syScale = sxScale;
-      let szScale = baseSize * (1.25 - 0.35 * easeIn); // Extruded 3D thickness for bold architectural feel!
+      let szScale = baseSize * (1.2 - 0.32 * easeIn);
 
+      // Column-locked 90° Y-flip wave synchronized to the HTML clip-path edge
       const waveDist = flipWave - c.normX;
-      if (waveDist > -0.09) {
-        if (waveDist < 0.03) {
-          // Diamond-gold bevel flash right before 3D flip
-          const pre = (waveDist + 0.09) / 0.12;
-          flashVal = Math.max(flashVal, pre * 1.15);
-          pz += pre * 0.08;
+      if (waveDist > -0.07) {
+        if (waveDist < 0.0) {
+          const pre = (waveDist + 0.07) / 0.07;
+          flashVal = Math.max(flashVal, pre * 1.1);
+          depthOffset -= pre * 0.045;
         } else {
-          // Snappy 90° architectural Y-axis flip + clean scale-down to 0
-          const flipT = Math.min(1, (waveDist - 0.03) / 0.17);
+          const flipT = Math.min(1, waveDist / 0.12);
           const smoothFlip = flipT * flipT * (3 - 2 * flipT);
-          ry += smoothFlip * (Math.PI * 0.65);
-          rx += smoothFlip * 0.35;
-          pz += Math.sin(smoothFlip * Math.PI) * 0.12;
+          ry += smoothFlip * (Math.PI * 0.58);
+          rx += smoothFlip * 0.22;
+          depthOffset -= Math.sin(smoothFlip * Math.PI) * 0.07;
           const shrink = Math.max(0, 1 - smoothFlip);
           sxScale *= shrink;
           syScale *= shrink;
           szScale *= shrink;
-          flashVal = Math.max(0, (1 - flipT) * 1.2);
+          flashVal = Math.max(0, (1 - flipT) * 1.15);
         }
       }
 
       if (flashArr) flashArr[i] = flashVal;
 
-      _bDummy.position.set(px, py, pz);
-      _bDummy.rotation.set(rx, ry, rz);
+      const rxOff = curNdcX * halfW;
+      const ryOff = curNdcY * halfH;
+      _bDummy.position.set(
+        basePlaneX + _bCamRight.x * rxOff + _bCamUp.x * ryOff + _bCamFwd.x * depthOffset,
+        basePlaneY + _bCamRight.y * rxOff + _bCamUp.y * ryOff + _bCamFwd.y * depthOffset,
+        basePlaneZ + _bCamRight.z * rxOff + _bCamUp.z * ryOff + _bCamFwd.z * depthOffset
+      );
+      _bLocalEuler.set(rx, ry, rz);
+      _bLocalQuat.setFromEuler(_bLocalEuler);
+      _bDummy.quaternion.copy(cam.quaternion).multiply(_bLocalQuat);
       _bDummy.scale.set(sxScale, syScale, szScale);
       _bDummy.updateMatrix();
       mesh.setMatrixAt(i, _bDummy.matrix);
@@ -1618,6 +1873,142 @@ const TemryshBubbleField3D = ({ scrollStateRef, bubblePulseRef, letterTargetsRef
 };
 
 // ============================================================================
+// PRIORITY-FIRST CAMERA CHOREOGRAPHY & 3D CALLOUT PIN RIG
+// Mounted FIRST inside ElementalUniverse so state.camera & matrixWorld are 100%
+// up-to-date before HeroSolarSystem, TemryshBubbleField3D, and PlanetFocus3D run!
+// ============================================================================
+const UniverseCameraRig = ({
+  scrollStateRef,
+  pointerNdcRef,
+  pinElementRef,
+  pinTitleRef,
+  pinSubRef,
+  inspectedPlanet,
+  starfieldRef,
+  candyDustRef,
+}) => {
+  const lastPinIdxRef = useRef(-1);
+  const inspectSpringRef = useRef({ x: 0, v: 0 });
+  const fovReturnSpringRef = useRef({ x: 46, v: 0 });
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+
+    if (starfieldRef?.current) starfieldRef.current.rotation.y += dt * 0.012;
+    if (candyDustRef?.current) {
+      candyDustRef.current.rotation.y -= dt * 0.008;
+      candyDustRef.current.visible = !inspectedPlanet;
+    }
+
+    const ss = scrollStateRef.current;
+    const prev = ss.current;
+    const ease = 1 - Math.exp(-7.2 * dt);
+    ss.current += (ss.target - ss.current) * ease;
+    if (Math.abs(ss.target - ss.current) < 0.00005) ss.current = ss.target;
+
+    const rawVel = Math.abs(ss.current - prev) / Math.max(dt, 0.008);
+    ss.velocity = THREE.MathUtils.lerp(ss.velocity, Math.min(1, rawVel * 2.2), 0.14);
+
+    const totalSegs = UNIVERSE_STATIONS.length - 1;
+    const scaled = Math.max(0, Math.min(1, ss.current)) * totalSegs;
+    const segIdx = Math.min(totalSegs - 1, Math.floor(scaled));
+    const localT = scaled - segIdx;
+    const smoothT = localT * localT * (3 - 2 * localT);
+
+    const a = UNIVERSE_STATIONS[segIdx];
+    const b = UNIVERSE_STATIONS[segIdx + 1];
+
+    _tmpCam.lerpVectors(a.camPos, b.camPos, smoothT);
+    _tmpLook.lerpVectors(a.lookAt, b.lookAt, smoothT);
+
+    const transitArc = Math.sin(localT * Math.PI);
+    _tmpCam.z += transitArc * 1.65;
+    _tmpCam.x += transitArc * (segIdx % 2 === 0 ? -0.45 : 0.45);
+
+    const targetInspect = inspectedPlanet ? 1 : 0;
+    const ib = THREE.MathUtils.clamp(
+      stepSpring(inspectSpringRef.current, targetInspect, 8.8, dt),
+      0,
+      1
+    );
+
+    if (!inspectedPlanet) {
+      if (Math.abs(state.camera.fov - 46) > 0.02) {
+        fovReturnSpringRef.current.x = state.camera.fov;
+        const nextFov = stepSpring(fovReturnSpringRef.current, 46, 9.2, dt);
+        state.camera.fov = nextFov;
+        state.camera.updateProjectionMatrix();
+      }
+    } else {
+      fovReturnSpringRef.current.x = state.camera.fov;
+      fovReturnSpringRef.current.v = 0;
+    }
+
+    const px = pointerNdcRef?.current?.x || 0;
+    const py = pointerNdcRef?.current?.y || 0;
+    const parallaxScale = 1 - ib;
+    _tmpCam.x += px * 0.42 * parallaxScale;
+    _tmpCam.y += py * 0.26 * parallaxScale;
+
+    if (ib > 0.001) {
+      _tmpCam.lerp(_inspectCam, ib);
+      _tmpLook.lerp(_inspectLook, ib);
+    }
+
+    state.camera.position.copy(_tmpCam);
+    state.camera.lookAt(_tmpLook);
+    state.camera.updateMatrixWorld(true);
+
+    // Project active planet's 3D callout pin strictly inside the planet's own screen half (zero text collisions!)
+    if (pinElementRef?.current) {
+      const nearestIdx = Math.round(scaled);
+      const distFromStation = Math.abs(scaled - nearestIdx);
+      const viewportW = typeof window !== 'undefined' ? window.innerWidth : state.size.width;
+      const hideNeptunePinForBoard = nearestIdx === 5 && viewportW >= 1280;
+      const allowPin =
+        !inspectedPlanet &&
+        state.size.width >= 1024 &&
+        nearestIdx !== 0 &&
+        !hideNeptunePinForBoard;
+      const pinOpacity = allowPin ? Math.max(0, 1 - distFromStation * 3.2) : 0;
+      const st = UNIVERSE_STATIONS[nearestIdx];
+
+      if (pinOpacity > 0.02 && st) {
+        _tmpPinProj.copy(st.pinWorld).project(state.camera);
+        const w = state.size.width;
+        const h = state.size.height;
+        const halfW = w * 0.5;
+        const halfH = h * 0.5;
+        const rawX = _tmpPinProj.x * halfW + halfW;
+        const rawY = -_tmpPinProj.y * halfH + halfH;
+
+        const planetOnRight = nearestIdx === 1 || nearestIdx === 3;
+        const minX = planetOnRight ? w * 0.55 : Math.max(40, w * 0.05);
+        const maxX = planetOnRight ? w - 252 : Math.max(minX + 10, w * 0.44 - 244);
+        const minY = nearestIdx === 5 && w >= 1280 ? Math.max(255, h * 0.34) : 124;
+        const maxY = h - 135;
+
+        const sx = Math.max(minX, Math.min(maxX, rawX));
+        const sy = Math.max(minY, Math.min(maxY, rawY));
+
+        pinElementRef.current.style.opacity = pinOpacity.toFixed(3);
+        pinElementRef.current.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+
+        if (lastPinIdxRef.current !== nearestIdx) {
+          lastPinIdxRef.current = nearestIdx;
+          if (pinTitleRef?.current) pinTitleRef.current.textContent = st.pinTitle;
+          if (pinSubRef?.current) pinSubRef.current.textContent = st.pinSub;
+        }
+      } else {
+        pinElementRef.current.style.opacity = '0';
+      }
+    }
+  });
+
+  return null;
+};
+
+// ============================================================================
 // MAIN ELEMENTAL UNIVERSE — CONTINUOUS 3D STAGE + SMOOTH CAMERA + 3D PINS
 // ============================================================================
 export const ElementalUniverse = ({
@@ -1631,10 +2022,21 @@ export const ElementalUniverse = ({
   pinElementRef,
   pinTitleRef,
   pinSubRef,
+  inspectedPlanet = null,
+  onSelectPlanet,
+  planetClickRef,
+  hoverTooltipRef,
+  hoverTitleRef,
+  hoverSubRef,
+  heroSurfaceRef,
+  transitionMetaRef,
+  focusOrbitRef,
+  focusZoomRef,
+  focusLightRef,
+  autoSpinRef,
 }) => {
   const starfieldRef = useRef();
   const candyDustRef = useRef();
-  const lastPinIdxRef = useRef(-1);
 
   // Rich astronomical spectral starfield + subtle candy-gold stardust (pure deterministic PRNG)
   const { starPos, starCol, dustPos, dustCol } = useMemo(() => {
@@ -1693,82 +2095,21 @@ export const ElementalUniverse = ({
     return { starPos: pos, starCol: col, dustPos: dPos, dustCol: dCol };
   }, []);
 
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
-
-    if (starfieldRef.current) starfieldRef.current.rotation.y += dt * 0.012;
-    if (candyDustRef.current) candyDustRef.current.rotation.y -= dt * 0.008;
-
-    const ss = scrollStateRef.current;
-    // Frame-rate independent smooth damping between native scroll target and 3D camera
-    const prev = ss.current;
-    const ease = 1 - Math.exp(-7.2 * dt);
-    ss.current += (ss.target - ss.current) * ease;
-    if (Math.abs(ss.target - ss.current) < 0.00005) ss.current = ss.target;
-
-    // Instantaneous smoothed orbital warp speed for HUD telemetry
-    const rawVel = Math.abs(ss.current - prev) / Math.max(dt, 0.008);
-    ss.velocity = THREE.MathUtils.lerp(ss.velocity, Math.min(1, rawVel * 2.2), 0.14);
-
-    // Piecewise smoothstep camera interpolation across the 6 planetary stations
-    const totalSegs = UNIVERSE_STATIONS.length - 1;
-    const scaled = Math.max(0, Math.min(1, ss.current)) * totalSegs;
-    const segIdx = Math.min(totalSegs - 1, Math.floor(scaled));
-    const localT = scaled - segIdx;
-    // Smooth S-curve dwell near each planet & breezy warp through mid-transit!
-    const smoothT = localT * localT * (3 - 2 * localT);
-
-    const a = UNIVERSE_STATIONS[segIdx];
-    const b = UNIVERSE_STATIONS[segIdx + 1];
-
-    _tmpCam.lerpVectors(a.camPos, b.camPos, smoothT);
-    _tmpLook.lerpVectors(a.lookAt, b.lookAt, smoothT);
-
-    // Subtle cinematic Z pull-out arc during interplanetary flight
-    const transitArc = Math.sin(localT * Math.PI);
-    _tmpCam.z += transitArc * 1.65;
-    _tmpCam.x += transitArc * (segIdx % 2 === 0 ? -0.45 : 0.45);
-
-    // Gentle pointer parallax (eightythree-design.de feel, zero state updates)
-    const px = pointerNdcRef?.current?.x || 0;
-    const py = pointerNdcRef?.current?.y || 0;
-    _tmpCam.x += px * 0.42;
-    _tmpCam.y += py * 0.26;
-
-    state.camera.position.copy(_tmpCam);
-    state.camera.lookAt(_tmpLook);
-
-    // Project active planet's 3D callout pin into screen-space DOM without React re-renders (hidden on Hero for clean unobstructed view)
-    if (pinElementRef?.current) {
-      const nearestIdx = Math.round(scaled);
-      const distFromStation = Math.abs(scaled - nearestIdx);
-      const pinOpacity = nearestIdx === 0 ? 0 : Math.max(0, 1 - distFromStation * 3.2);
-      const st = UNIVERSE_STATIONS[nearestIdx];
-
-      if (pinOpacity > 0.02 && st) {
-        _tmpPinProj.copy(st.pinWorld).project(state.camera);
-        const halfW = state.size.width * 0.5;
-        const halfH = state.size.height * 0.5;
-        const sx = Math.max(96, Math.min(state.size.width - 230, _tmpPinProj.x * halfW + halfW));
-        const sy = Math.max(108, Math.min(state.size.height - 130, -_tmpPinProj.y * halfH + halfH));
-
-        pinElementRef.current.style.opacity = pinOpacity.toFixed(3);
-        pinElementRef.current.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
-
-        if (lastPinIdxRef.current !== nearestIdx) {
-          lastPinIdxRef.current = nearestIdx;
-          if (pinTitleRef?.current) pinTitleRef.current.textContent = st.pinTitle;
-          if (pinSubRef?.current) pinSubRef.current.textContent = st.pinSub;
-        }
-      } else {
-        pinElementRef.current.style.opacity = '0';
-      }
-    }
-  });
-
   return (
     <group>
-      <fog attach="fog" args={['#07050E', 14, 48]} />
+      {/* Runs FIRST every frame so state.camera & matrixWorld are exact for all sibling 3D systems */}
+      <UniverseCameraRig
+        scrollStateRef={scrollStateRef}
+        pointerNdcRef={pointerNdcRef}
+        pinElementRef={pinElementRef}
+        pinTitleRef={pinTitleRef}
+        pinSubRef={pinSubRef}
+        inspectedPlanet={inspectedPlanet}
+        starfieldRef={starfieldRef}
+        candyDustRef={candyDustRef}
+      />
+
+      <fog attach="fog" args={['#06040C', 16, 52]} />
 
       {/* Subtle ambient + warm solar fill for 3D instanced asteroid belt */}
       <ambientLight intensity={0.28} color="#DCE6FF" />
@@ -1779,7 +2120,7 @@ export const ElementalUniverse = ({
         <PointMaterial
           transparent
           vertexColors
-          size={0.072}
+          size={0.068}
           sizeAttenuation
           depthWrite={false}
           blending={THREE.AdditiveBlending}
@@ -1801,13 +2142,39 @@ export const ElementalUniverse = ({
       </Points>
 
       {/* STATION 01 (HERO): INTEGRATED HYPER-REALISTIC 3D SOLAR SYSTEM + OPENING 3D ATOMIC CRYSTALLIZATION */}
-      <HeroSolarSystem speedRef={solarSpeedRef} heroOrbitRef={heroOrbitRef} />
+      <HeroSolarSystem
+        speedRef={solarSpeedRef}
+        heroOrbitRef={heroOrbitRef}
+        scrollStateRef={scrollStateRef}
+        pointerNdcRef={pointerNdcRef}
+        inspectedPlanet={inspectedPlanet}
+        onSelectPlanet={onSelectPlanet}
+        planetClickRef={planetClickRef}
+        hoverTooltipRef={hoverTooltipRef}
+        hoverTitleRef={hoverTitleRef}
+        hoverSubRef={hoverSubRef}
+        heroSurfaceRef={heroSurfaceRef}
+      />
       <TemryshBubbleField3D
         scrollStateRef={scrollStateRef}
         bubblePulseRef={bubblePulseRef}
         letterTargetsRef={letterTargetsRef}
         revealElRef={revealElRef}
+        hidden={Boolean(inspectedPlanet)}
       />
+
+      {/* FULL-VIEW ULTRA-HD 4K/2K 3D PLANET INSPECTOR STAGE */}
+      {inspectedPlanet && (
+        <PlanetFocus3D
+          key={inspectedPlanet}
+          planetId={inspectedPlanet}
+          transitionMetaRef={transitionMetaRef}
+          focusOrbitRef={focusOrbitRef}
+          focusZoomRef={focusZoomRef}
+          focusLightRef={focusLightRef}
+          autoSpinRef={autoSpinRef}
+        />
+      )}
 
       {/* STATION 02 (ABOUT): CLOSE-UP EARTH + DRIFTING CLOUDS + NIGHT CITY LIGHTS + MOON */}
       <StationPlanet

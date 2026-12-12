@@ -24,7 +24,7 @@ export const ProjectsCarousel3D = ({ projects, active = true }) => {
 
   return (
     <div
-      className="w-full max-w-[530px] select-none"
+      className="w-full max-w-[548px] select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
