@@ -685,7 +685,7 @@ export const UNIVERSE_STATIONS = [
     pinSub: 'Ø 6,779 KM · RED FRONTIER',
   },
   {
-    id: 'articles',
+    id: 'intel',
     progress: 0.8,
     camPos: new THREE.Vector3(-0.25, -37.2, 5.55),
     lookAt: new THREE.Vector3(-0.45, -37.2, -0.9),
@@ -2219,7 +2219,7 @@ export const ElementalUniverse = ({
         moon={{ radius: 0.16, distance: 1.82, speed: 0.68 }}
       />
 
-      {/* STATION 05 (ARTICLES): CLOSE-UP JUPITER + GREAT RED SPOT + EUROPA */}
+      {/* STATION 05 (GLOBAL INTEL): CLOSE-UP JUPITER + GREAT RED SPOT + EUROPA */}
       <StationPlanet
         position={[-2.1, -37.2, -0.9]}
         planet="jupiter"

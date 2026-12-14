@@ -22,6 +22,7 @@ import { Button } from './components/Button';
 import { CustomCursor } from './components/CustomCursor';
 import { PlanetFocusOverlay } from './components/PlanetFocusOverlay';
 import { CELESTIAL_ORDER, PLANET_FOCUS_DATA } from './components/PlanetFocusData';
+import { GlobalIntelSection } from './components/GlobalIntelSection';
 
 // ============================================================================
 // REAL PORTFOLIO DATA (PRESERVED 100%)
@@ -113,33 +114,6 @@ const PROJECTS_LIST = [
   },
 ];
 
-const ARTICLES_LIST = [
-  {
-    cat: 'Global Trade',
-    title: 'Tariff Wars in 2026: How Supply Chains Are Being Reshaped',
-    read: '12 min read',
-    link: '/articles/tariff-wars-supply-chain-reshaping.html',
-  },
-  {
-    cat: 'Technology',
-    title: 'AI-Powered Demand Forecasting: The 2026 Revolution',
-    read: '15 min read',
-    link: '/articles/ai-demand-forecasting-revolution.html',
-  },
-  {
-    cat: 'Technology',
-    title: 'Building a Digital Twin of Your Inventory: Strategy',
-    read: '13 min read',
-    link: '/articles/digital-inventory-twin-strategy.html',
-  },
-  {
-    cat: 'Supply Chain',
-    title: 'Sustainable Logistics: Optimizing Routes for Lower Emissions',
-    read: '10 min read',
-    link: '/articles/route-optimization-last-mile-delivery.html',
-  },
-];
-
 // ============================================================================
 // EIGHTYTHREE-STYLE SPLIT-FLAP MISSION BOARD (HERO DEPARTURE + CONTACT ARRIVAL)
 // ============================================================================
@@ -217,6 +191,7 @@ export default function App() {
   const [selectedSkill, setSelectedSkill] = useState(0);
   const [companionMode, setCompanionMode] = useState('penguin'); // 'penguin' | 'antarctic' | 'ghost' | 'off'
   const [inspectedPlanet, setInspectedPlanet] = useState(null); // null or 'sun' | 'mercury' | ... | 'neptune'
+  const [intelModalOpen, setIntelModalOpen] = useState(false);
 
   // Mutable high-frequency refs (ZERO React re-renders during scroll or animation!)
   const scrollStateRef = useRef({ target: 0, current: 0, velocity: 0 });
@@ -854,72 +829,20 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            STATION 05: JUPITER — ARTICLES (RIGHT PANEL | JUPITER ON LEFT)
+            STATION 05: JUPITER — GLOBAL INTELLIGENCE (CURRENT AFFAIRS, SUPPLY CHAIN, BUSINESS & OPS)
            ------------------------------------------------------------------ */}
         <section
           ref={(el) => {
             panelRefs.current[4] = el;
           }}
-          aria-label="Articles — Jupiter"
+          aria-label="Global Intelligence — Jupiter"
           className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="my-auto w-full max-w-[548px]">
-            <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-tangerine mb-1.5">
-              05 · JUPITER · RESEARCH &amp; DISPATCHES
-            </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-3">
-              SUPPLY CHAIN &amp; AI INTELLIGENCE
-            </p>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h2 className="text-[clamp(30px,4vw,56px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white whitespace-nowrap">
-                Latest <span className="text-candy-gold-gradient font-semibold">Articles.</span>
-              </h2>
-              <a
-                href="/articles/index.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 border border-candy-gold/45 bg-candy-gold/10 hover:bg-candy-gold hover:text-[#07050E] font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-candy-goldLight transition-colors"
-              >
-                All 25 Articles <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {ARTICLES_LIST.map((art, i) => (
-                <a
-                  key={art.title}
-                  href={art.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group block"
-                >
-                  <IridiumCard
-                    className="p-3.5 sm:p-4 h-full flex flex-col justify-between"
-                    glowColor={
-                      i % 2 === 0
-                        ? 'rgba(255, 140, 66, 0.30)'
-                        : 'rgba(255, 210, 76, 0.30)'
-                    }
-                  >
-                    <div>
-                      <span className="inline-block px-2 py-0.5 mb-2 border border-candy-tangerine/40 bg-candy-tangerine/12 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-candy-goldLight">
-                        {art.cat}
-                      </span>
-                      <h3 className="text-[13px] sm:text-sm font-display font-semibold text-white group-hover:text-candy-gold transition-colors leading-snug">
-                        {art.title}
-                      </h3>
-                    </div>
-                    <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-text-muted">
-                      <span>{art.read}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-candy-gold group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                    </div>
-                  </IridiumCard>
-                </a>
-              ))}
-            </div>
-          </div>
+          <GlobalIntelSection
+            active={activeIndex === 4}
+            onModalToggle={setIntelModalOpen}
+          />
         </section>
 
         {/* ------------------------------------------------------------------
@@ -1148,7 +1071,7 @@ export default function App() {
          ==================================================================== */}
       <CustomCursor
         companionMode={companionMode}
-        suppressCompanion={Boolean(inspectedPlanet)}
+        suppressCompanion={Boolean(inspectedPlanet) || intelModalOpen}
       />
     </div>
   );
