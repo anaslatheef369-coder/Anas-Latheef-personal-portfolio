@@ -29,7 +29,9 @@ export const PlanetFocusOverlay = ({
   focusZoomRef,
   focusLightRef,
   autoSpinRef,
+  themeMode = 'night',
 }) => {
+  const isDay = themeMode === 'day';
   const data = PLANET_FOCUS_DATA[planetId] || PLANET_FOCUS_DATA.earth;
   const initZoom = data.defaultZoom ?? 1.05;
 
@@ -175,7 +177,11 @@ export const PlanetFocusOverlay = ({
         <button
           type="button"
           onClick={onClose}
-          className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-candy-gold/45 bg-[#090612]/80 hover:bg-candy-gold hover:text-[#07050E] backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-candy-goldLight transition-colors shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+          className={`pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors ${
+            isDay
+              ? 'border-[#4A0F24]/25 bg-[#FFF6F8]/90 text-[#4A0F24] hover:bg-[#4A0F24] hover:text-[#FFF1F4] shadow-[0_8px_24px_rgba(74,15,36,0.12)]'
+              : 'border-blush/45 bg-[#1D0008]/80 hover:bg-blush hover:text-[#130004] text-blush-light shadow-[0_8px_24px_rgba(0,0,0,0.6)]'
+          }`}
         >
           <X className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Back to Solar System</span>
@@ -183,30 +189,50 @@ export const PlanetFocusOverlay = ({
         </button>
 
         {/* Minimal Single-Line Celestial Identification */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/18 bg-[#07050E]/88 backdrop-blur-md font-mono text-[10px] tracking-[0.16em] uppercase text-white shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
+        <div
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md font-mono text-[10px] tracking-[0.16em] uppercase ${
+            isDay
+              ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/90 text-[#4A0F24] shadow-[0_8px_24px_rgba(74,15,36,0.12)]'
+              : 'border-white/20 bg-[#130004]/90 text-white shadow-[0_8px_24px_rgba(0,0,0,0.65)]'
+          }`}
+        >
           <span
             className="w-2 h-2 rounded-full shrink-0"
             style={{ backgroundColor: data.accent, boxShadow: `0 0 8px ${data.accent}` }}
           />
-          <span className="font-semibold text-white">{data.name}</span>
-          <span className="hidden md:inline text-white/35">·</span>
-          <span className="hidden md:inline text-white/80">{data.distanceAu}</span>
-          <span className="hidden lg:inline text-white/35">·</span>
-          <span className="hidden lg:inline text-white/80">Ø {data.diameterKm}</span>
+          <span className={`font-semibold ${isDay ? 'text-[#4A0F24]' : 'text-white'}`}>{data.name}</span>
+          <span className={`hidden md:inline ${isDay ? 'text-[#4A0F24]/30' : 'text-white/35'}`}>·</span>
+          <span className={`hidden md:inline ${isDay ? 'text-[#6E3B49]' : 'text-white/80'}`}>{data.distanceAu}</span>
+          <span className={`hidden lg:inline ${isDay ? 'text-[#4A0F24]/30' : 'text-white/35'}`}>·</span>
+          <span className={`hidden lg:inline ${isDay ? 'text-[#6E3B49]' : 'text-white/80'}`}>Ø {data.diameterKm}</span>
         </div>
 
         {/* Ultra-Compact Floating Inspection Controls */}
-        <div className="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full border border-white/18 bg-[#07050E]/88 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
+        <div
+          className={`pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full border backdrop-blur-md ${
+            isDay
+              ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/90 shadow-[0_8px_24px_rgba(74,15,36,0.12)]'
+              : 'border-white/20 bg-[#130004]/90 shadow-[0_8px_24px_rgba(0,0,0,0.65)]'
+          }`}
+        >
           <button
             type="button"
             onClick={() => applyZoom(zoomVal - 0.3)}
             disabled={zoomVal <= MIN_ZOOM + 0.01}
             title="Zoom out (-)"
-            className="p-1.5 rounded-full text-text-muted hover:text-white hover:bg-white/10 disabled:opacity-35 transition-colors"
+            className={`p-1.5 rounded-full disabled:opacity-35 transition-colors ${
+              isDay
+                ? 'text-[#6E3B49] hover:text-[#4A0F24] hover:bg-[#FFEAEE]'
+                : 'text-text-muted hover:text-white hover:bg-white/10'
+            }`}
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <span className="hidden sm:inline font-mono text-[10px] text-candy-goldLight tabular-nums px-1 min-w-[38px] text-center">
+          <span
+            className={`hidden sm:inline font-mono text-[10px] tabular-nums px-1 min-w-[38px] text-center ${
+              isDay ? 'text-[#4A0F24]' : 'text-blush-light'
+            }`}
+          >
             {zoomVal.toFixed(1)}×
           </span>
           <button
@@ -214,32 +240,44 @@ export const PlanetFocusOverlay = ({
             onClick={() => applyZoom(zoomVal + 0.3)}
             disabled={zoomVal >= MAX_ZOOM - 0.01}
             title="Zoom in (+)"
-            className="p-1.5 rounded-full text-text-muted hover:text-white hover:bg-white/10 disabled:opacity-35 transition-colors"
+            className={`p-1.5 rounded-full disabled:opacity-35 transition-colors ${
+              isDay
+                ? 'text-[#6E3B49] hover:text-[#4A0F24] hover:bg-[#FFEAEE]'
+                : 'text-text-muted hover:text-white hover:bg-white/10'
+            }`}
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
 
           {data.id !== 'sun' && (
             <>
-              <span className="w-[1px] h-4 bg-white/15 mx-0.5" />
+              <span className={`w-[1px] h-4 mx-0.5 ${isDay ? 'bg-[#4A0F24]/15' : 'bg-white/15'}`} />
               <button
                 type="button"
                 onClick={cycleLighting}
                 title={`Lighting: ${LIGHT_MODES[lightModeIdx].label} (click to cycle Day / Terminator / Night)`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-candy-goldLight hover:text-white hover:bg-white/10 font-mono text-[9.5px] uppercase tracking-[0.12em] transition-colors"
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-full font-mono text-[9.5px] uppercase tracking-[0.12em] transition-colors ${
+                  isDay
+                    ? 'text-[#4A0F24] hover:bg-[#FFEAEE]'
+                    : 'text-blush-light hover:text-white hover:bg-white/10'
+                }`}
               >
-                <LightIcon className="w-3.5 h-3.5 text-candy-gold" />
+                <LightIcon className={`w-3.5 h-3.5 ${isDay ? 'text-[#8F2D49]' : 'text-blush'}`} />
                 <span className="hidden md:inline">{LIGHT_MODES[lightModeIdx].label}</span>
               </button>
             </>
           )}
 
-          <span className="w-[1px] h-4 bg-white/15 mx-0.5" />
+          <span className={`w-[1px] h-4 mx-0.5 ${isDay ? 'bg-[#4A0F24]/15' : 'bg-white/15'}`} />
           <button
             type="button"
             onClick={() => setAutoSpin((s) => !s)}
             title={autoSpin ? 'Pause rotation (Space)' : 'Resume rotation (Space)'}
-            className="p-1.5 rounded-full text-text-muted hover:text-candy-gold hover:bg-white/10 transition-colors"
+            className={`p-1.5 rounded-full transition-colors ${
+              isDay
+                ? 'text-[#6E3B49] hover:text-[#4A0F24] hover:bg-[#FFEAEE]'
+                : 'text-text-muted hover:text-blush hover:bg-white/10'
+            }`}
           >
             {autoSpin ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           </button>
@@ -247,7 +285,11 @@ export const PlanetFocusOverlay = ({
             type="button"
             onClick={handleResetView}
             title="Reset view"
-            className="p-1.5 rounded-full text-text-muted hover:text-candy-gold hover:bg-white/10 transition-colors"
+            className={`p-1.5 rounded-full transition-colors ${
+              isDay
+                ? 'text-[#6E3B49] hover:text-[#4A0F24] hover:bg-[#FFEAEE]'
+                : 'text-text-muted hover:text-blush hover:bg-white/10'
+            }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -256,10 +298,22 @@ export const PlanetFocusOverlay = ({
 
       {/* BOTTOM EDGE BAR: Compact 9-Body Switcher + Subtle Hint */}
       <div className="relative z-20 px-4 sm:px-8 pb-4 pt-2 pointer-events-none flex flex-col items-center gap-2">
-        <div className="hidden sm:block px-2.5 py-0.5 rounded-full bg-[#07050E]/65 backdrop-blur-sm font-mono text-[9.5px] tracking-[0.18em] uppercase text-white/75">
+        <div
+          className={`hidden sm:block px-2.5 py-0.5 rounded-full backdrop-blur-sm font-mono text-[9.5px] tracking-[0.18em] uppercase ${
+            isDay
+              ? 'bg-[#FFF6F8]/80 text-[#4A0F24]/80 border border-[#4A0F24]/15'
+              : 'bg-[#130004]/65 text-white/75'
+          }`}
+        >
           Drag 360° · Scroll to Zoom · ← / → Switch Planet
         </div>
-        <div className="pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-full border border-candy-gold/30 bg-[#07050E]/88 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.75)] overflow-x-auto max-w-full">
+        <div
+          className={`pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-full border backdrop-blur-xl overflow-x-auto max-w-full ${
+            isDay
+              ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/90 shadow-[0_12px_36px_rgba(74,15,36,0.14)]'
+              : 'border-blush/30 bg-[#130004]/90 shadow-[0_12px_36px_rgba(0,0,0,0.75)]'
+          }`}
+        >
           {CELESTIAL_ORDER.map((id) => {
             const item = PLANET_FOCUS_DATA[id];
             const isCurr = id === planetId;
@@ -270,14 +324,18 @@ export const PlanetFocusOverlay = ({
                 onClick={() => onSelectPlanet(id)}
                 className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full font-mono text-[10px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-all ${
                   isCurr
-                    ? 'bg-candy-gold text-[#07050E] shadow-[0_0_18px_rgba(255,210,76,0.45)]'
-                    : 'text-text-muted hover:text-white hover:bg-white/10'
+                    ? isDay
+                      ? 'bg-[#4A0F24] text-[#FFF1F4] shadow-[0_4px_14px_rgba(74,15,36,0.28)]'
+                      : 'bg-blush text-[#130004] shadow-[0_0_18px_rgba(246,203,212,0.45)]'
+                    : isDay
+                      ? 'text-[#6E3B49] hover:text-[#4A0F24] hover:bg-[#FFEAEE]'
+                      : 'text-text-muted hover:text-white hover:bg-white/10'
                 }`}
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{
-                    backgroundColor: isCurr ? '#07050E' : item.accent,
+                    backgroundColor: isCurr ? (isDay ? '#F6CBD4' : '#130004') : item.accent,
                     boxShadow: isCurr ? 'none' : `0 0 8px ${item.accent}`,
                   }}
                 />

@@ -24,7 +24,7 @@ export const ParticleStorm = () => {
       <Points ref={ref} positions={sphere} stride={3} frustumCulled={false}>
         <PointMaterial
           transparent
-          color="#8B5CF6" // Promethium Violet glow
+          color="#EA89A2" // Promethium Violet glow
           size={0.005}
           sizeAttenuation={true}
           depthWrite={false}

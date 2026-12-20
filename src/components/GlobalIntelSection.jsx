@@ -66,7 +66,8 @@ function mergeWithFallback(liveItems) {
   return merged;
 }
 
-export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
+export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 'night' }) => {
+  const isDay = themeMode === 'day';
   const [selectedCat, setSelectedCat] = useState('all');
   const [items, setItems] = useState(FALLBACK_INTEL_ITEMS);
   const [feedMode, setFeedMode] = useState('loading'); // 'loading' | 'live' | 'fallback'
@@ -171,17 +172,29 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
   return (
     <>
       <div className="my-auto w-full max-w-[548px]">
-        <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-tangerine mb-1.5">
+        <p
+          className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
+            isDay ? 'text-[#8F2D49]' : 'text-rose'
+          }`}
+        >
           05 · JUPITER · GLOBAL INTELLIGENCE
         </p>
-        <p className="font-mono text-[11px] tracking-[0.15em] uppercase text-candy-gold mb-3">
+        <p
+          className={`font-mono text-[11px] tracking-[0.15em] uppercase mb-3 ${
+            isDay ? 'text-[#4A0F24]' : 'text-blush'
+          }`}
+        >
           CURRENT AFFAIRS · SUPPLY CHAIN · BUSINESS &amp; OPERATIONS
         </p>
 
         {/* Heading + Live Status + Full Desk Trigger */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-          <h2 className="text-[clamp(28px,3.8vw,52px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white whitespace-nowrap">
-            Global <span className="text-candy-gold-gradient font-semibold">Briefings.</span>
+          <h2
+            className={`text-[clamp(28px,3.8vw,52px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] whitespace-nowrap ${
+              isDay ? 'text-[#4A0F24]' : 'text-white'
+            }`}
+          >
+            Global <span className="text-blush-gradient font-semibold">Briefings.</span>
           </h2>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -194,13 +207,19 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                   ? 'Live global wire — click to refresh'
                   : 'Refresh global briefings'
               }
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 border border-white/15 bg-[#0D0818]/85 hover:border-candy-mint text-candy-mint font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-60"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 border font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-60 ${
+                isDay
+                  ? 'border-[#125E10]/30 bg-white/85 hover:border-[#125E10] text-[#125E10]'
+                  : 'border-white/15 bg-[#1D0008]/85 hover:border-kelly text-kelly'
+              }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   feedMode === 'live'
-                    ? 'bg-candy-mint shadow-[0_0_8px_#38F2D6] animate-pulse'
-                    : 'bg-candy-gold'
+                    ? 'bg-kelly shadow-[0_0_8px_#2DC92A] animate-pulse'
+                    : isDay
+                      ? 'bg-[#8F2D49]'
+                      : 'bg-blush'
                 }`}
               />
               <span>{feedMode === 'live' ? 'LIVE' : 'INTEL'}</span>
@@ -210,7 +229,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
             <button
               type="button"
               onClick={openFullDesk}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border border-candy-gold/45 bg-candy-gold/10 hover:bg-candy-gold hover:text-[#07050E] font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-candy-goldLight transition-colors"
+              className={`inline-flex items-center gap-1.5 px-3 py-2 border font-mono text-[10px] font-bold uppercase tracking-[0.15em] transition-colors ${
+                isDay
+                  ? 'border-[#4A0F24]/35 bg-[#FFEAEE] hover:bg-[#4A0F24] hover:text-[#FFF1F4] text-[#4A0F24]'
+                  : 'border-blush/45 bg-blush/10 hover:bg-blush hover:text-[#130004] text-blush-light'
+              }`}
             >
               Full Desk <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
@@ -227,17 +250,35 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                 type="button"
                 onClick={() => setSelectedCat(cat.id)}
                 style={{
-                  borderColor: isSel ? cat.accent : 'rgba(255,255,255,0.14)',
-                  color: isSel ? '#07050E' : '#FFF9F2',
-                  backgroundColor: isSel ? cat.accent : 'rgba(13, 8, 24, 0.78)',
-                  boxShadow: isSel ? `0 0 16px ${cat.glow}` : 'none',
+                  borderColor: isDay
+                    ? isSel
+                      ? '#4A0F24'
+                      : 'rgba(74, 15, 36, 0.22)'
+                    : isSel
+                      ? cat.accent
+                      : 'rgba(255,255,255,0.14)',
+                  color: isDay
+                    ? isSel
+                      ? '#FFF1F4'
+                      : '#4A0F24'
+                    : isSel
+                      ? '#130004'
+                      : '#FFF1F4',
+                  backgroundColor: isDay
+                    ? isSel
+                      ? '#4A0F24'
+                      : 'rgba(255, 255, 255, 0.85)'
+                    : isSel
+                      ? cat.accent
+                      : 'rgba(29, 0, 8, 0.78)',
+                  boxShadow: isSel ? (isDay ? '0 6px 18px rgba(74,15,36,0.18)' : `0 0 16px ${cat.glow}`) : 'none',
                 }}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 border font-mono text-[9.5px] font-semibold tracking-[0.13em] uppercase transition-all"
               >
                 {!isSel && (
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ backgroundColor: cat.accent }}
+                    style={{ backgroundColor: isDay ? '#8F2D49' : cat.accent }}
                   />
                 )}
                 <span>{cat.shortLabel}</span>
@@ -266,11 +307,19 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <span
                         className="inline-block px-2 py-0.5 border font-mono text-[8.5px] font-semibold uppercase tracking-[0.16em] whitespace-nowrap"
-                        style={{
-                          borderColor: `${meta.accent}66`,
-                          backgroundColor: `${meta.accent}1A`,
-                          color: meta.accent,
-                        }}
+                        style={
+                          isDay
+                            ? {
+                                borderColor: 'rgba(74, 15, 36, 0.25)',
+                                backgroundColor: '#FFEAEE',
+                                color: '#4A0F24',
+                              }
+                            : {
+                                borderColor: `${meta.accent}66`,
+                                backgroundColor: `${meta.accent}1A`,
+                                color: meta.accent,
+                              }
+                        }
                       >
                         {item.catLabel}
                       </span>
@@ -279,14 +328,28 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                       </span>
                     </div>
 
-                    <h3 className="text-[13px] sm:text-[13.5px] font-display font-semibold text-white group-hover:text-candy-gold transition-colors leading-snug line-clamp-3">
+                    <h3
+                      className={`text-[13px] sm:text-[13.5px] font-display font-semibold transition-colors leading-snug line-clamp-3 ${
+                        isDay
+                          ? 'text-[#4A0F24] group-hover:text-[#8F2D49]'
+                          : 'text-white group-hover:text-blush'
+                      }`}
+                    >
                       {item.title}
                     </h3>
                   </div>
 
-                  <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[10.5px] font-mono text-text-muted">
+                  <div
+                    className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-mono text-text-muted ${
+                      isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
+                    }`}
+                  >
                     <span className="truncate uppercase tracking-[0.1em]">{item.source}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-candy-gold group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    <ArrowUpRight
+                      className={`w-3.5 h-3.5 shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform ${
+                        isDay ? 'text-[#8F2D49]' : 'text-blush'
+                      }`}
+                    />
                   </div>
                 </IridiumCard>
               </a>
@@ -303,20 +366,42 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
             role="dialog"
             aria-modal="true"
             aria-label="Global Intelligence Desk"
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-[#05030A]/90 backdrop-blur-xl"
+            className={`fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 lg:p-10 backdrop-blur-xl ${
+              isDay ? 'bg-[#FFF6F8]/85' : 'bg-[#0C0002]/90'
+            }`}
             onClick={(e) => {
               if (e.target === e.currentTarget) setDeskOpen(false);
             }}
           >
-            <div className="relative w-full max-w-6xl max-h-[88vh] flex flex-col rounded-2xl border border-candy-gold/35 bg-[#0A0714] bg-gradient-to-b from-[#110B1E] to-[#07050E] shadow-[0_28px_90px_rgba(0,0,0,0.95)] overflow-hidden">
-              {/* Top Candy Energy Bar */}
-              <div className="h-[2px] w-full bg-gradient-to-r from-candy-tangerine via-candy-gold to-candy-mint shrink-0" />
+            <div
+              className={`relative w-full max-w-6xl max-h-[88vh] flex flex-col rounded-2xl border overflow-hidden ${
+                isDay
+                  ? 'border-[#4A0F24]/25 bg-gradient-to-b from-[#FFF6F8] via-[#FFF1F4] to-[#FFEAEE] shadow-[0_28px_80px_rgba(74,15,36,0.18)]'
+                  : 'border-blush/35 bg-[#1D0008] bg-gradient-to-b from-[#4A0F24] via-[#300012] to-[#130004] shadow-[0_28px_90px_rgba(0,0,0,0.95)]'
+              }`}
+            >
+              {/* Top Accent Bar (same-hue ramp — avoids Blush-to-Kelly gray dead zone) */}
+              <div
+                className={`h-[2px] w-full shrink-0 ${
+                  isDay
+                    ? 'bg-gradient-to-r from-[#4A0F24] via-[#8F2D49] to-[#F6CBD4]'
+                    : 'bg-gradient-to-r from-[#4A0F24] via-rose to-blush'
+                }`}
+              />
 
               {/* Desk Header */}
-              <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-white/10 flex flex-wrap items-center justify-between gap-4 shrink-0">
+              <div
+                className={`px-5 sm:px-7 py-4 sm:py-5 border-b flex flex-wrap items-center justify-between gap-4 shrink-0 ${
+                  isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
+                }`}
+              >
                 <div>
-                  <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-candy-tangerine mb-1">
-                    <Radio className="w-3.5 h-3.5 text-candy-mint" />
+                  <div
+                    className={`flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase mb-1 ${
+                      isDay ? 'text-[#8F2D49]' : 'text-rose'
+                    }`}
+                  >
+                    <Radio className={`w-3.5 h-3.5 ${isDay ? 'text-[#125E10]' : 'text-kelly'}`} />
                     <span>
                       {feedMode === 'live' ? 'LIVE GLOBAL WIRE' : 'CURATED INTELLIGENCE WIRE'}
                     </span>
@@ -326,9 +411,13 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                       </span>
                     )}
                   </div>
-                  <h2 className="font-display text-xl sm:text-2xl font-light tracking-[-0.02em] text-white">
+                  <h2
+                    className={`font-display text-xl sm:text-2xl font-light tracking-[-0.02em] ${
+                      isDay ? 'text-[#4A0F24]' : 'text-white'
+                    }`}
+                  >
                     Current Affairs, Supply Chain,{' '}
-                    <span className="text-candy-gold-gradient font-semibold">
+                    <span className="text-blush-gradient font-semibold">
                       Business &amp; Operations.
                     </span>
                   </h2>
@@ -339,7 +428,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                     type="button"
                     onClick={handleManualRefresh}
                     disabled={isRefreshing}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 border border-candy-mint/40 bg-candy-mint/10 hover:bg-candy-mint hover:text-[#07050E] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-candy-mint transition-colors disabled:opacity-50"
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 border font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 ${
+                      isDay
+                        ? 'border-[#125E10]/35 bg-[#125E10]/10 hover:bg-[#125E10] hover:text-white text-[#125E10]'
+                        : 'border-kelly/40 bg-kelly/10 hover:bg-kelly hover:text-[#130004] text-kelly'
+                    }`}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                     <span>Refresh</span>
@@ -348,7 +441,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                     type="button"
                     onClick={() => setDeskOpen(false)}
                     aria-label="Close Global Intelligence Desk"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 border border-white/20 hover:border-candy-gold bg-white/5 text-white hover:text-candy-gold font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors"
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 border font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                      isDay
+                        ? 'border-[#4A0F24]/25 hover:border-[#4A0F24] bg-white/80 text-[#4A0F24] hover:bg-[#FFEAEE]'
+                        : 'border-white/20 hover:border-blush bg-white/5 text-white hover:text-blush'
+                    }`}
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>Close</span>
@@ -357,7 +454,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
               </div>
 
               {/* Filter Tabs + Search Row */}
-              <div className="px-5 sm:px-7 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#090612]/65 shrink-0">
+              <div
+                className={`px-5 sm:px-7 py-3.5 border-b flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+                  isDay ? 'border-[#4A0F24]/15 bg-white/55' : 'border-white/10 bg-[#1D0008]/65'
+                }`}
+              >
                 <div className="flex flex-wrap items-center gap-1.5">
                   {INTEL_CATEGORIES.map((cat) => {
                     const isSel = deskCat === cat.id;
@@ -367,9 +468,27 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                         type="button"
                         onClick={() => setDeskCat(cat.id)}
                         style={{
-                          borderColor: isSel ? cat.accent : 'rgba(255,255,255,0.14)',
-                          color: isSel ? '#07050E' : '#FFF9F2',
-                          backgroundColor: isSel ? cat.accent : 'rgba(15, 10, 26, 0.85)',
+                          borderColor: isDay
+                            ? isSel
+                              ? '#4A0F24'
+                              : 'rgba(74, 15, 36, 0.22)'
+                            : isSel
+                              ? cat.accent
+                              : 'rgba(255,255,255,0.14)',
+                          color: isDay
+                            ? isSel
+                              ? '#FFF1F4'
+                              : '#4A0F24'
+                            : isSel
+                              ? '#130004'
+                              : '#FFF1F4',
+                          backgroundColor: isDay
+                            ? isSel
+                              ? '#4A0F24'
+                              : 'rgba(255, 255, 255, 0.85)'
+                            : isSel
+                              ? cat.accent
+                              : 'rgba(29, 0, 8, 0.85)',
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 border font-mono text-[10px] font-semibold tracking-[0.13em] uppercase transition-all"
                       >
@@ -387,7 +506,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter tariffs, freight, AI, ERP..."
-                    className="w-full pl-8 pr-3 py-1.5 bg-[#0D0818] border border-white/15 focus:border-candy-gold rounded text-xs font-mono text-white placeholder:text-text-muted/60 outline-none transition-colors"
+                    className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs font-mono placeholder:text-text-muted/60 outline-none transition-colors ${
+                      isDay
+                        ? 'bg-white border-[#4A0F24]/25 focus:border-[#4A0F24] text-[#4A0F24]'
+                        : 'bg-[#1D0008] border-white/15 focus:border-blush text-white'
+                    }`}
                   />
                 </div>
               </div>
@@ -418,11 +541,19 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                               <div className="flex items-center justify-between gap-2 mb-2.5">
                                 <span
                                   className="inline-block px-2 py-0.5 border font-mono text-[9px] font-semibold uppercase tracking-[0.15em]"
-                                  style={{
-                                    borderColor: `${meta.accent}66`,
-                                    backgroundColor: `${meta.accent}1A`,
-                                    color: meta.accent,
-                                  }}
+                                  style={
+                                    isDay
+                                      ? {
+                                          borderColor: 'rgba(74, 15, 36, 0.25)',
+                                          backgroundColor: '#FFEAEE',
+                                          color: '#4A0F24',
+                                        }
+                                      : {
+                                          borderColor: `${meta.accent}66`,
+                                          backgroundColor: `${meta.accent}1A`,
+                                          color: meta.accent,
+                                        }
+                                  }
                                 >
                                   {item.catLabel}
                                 </span>
@@ -430,7 +561,13 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                                   {formatRelativeTime(item.publishedAt)}
                                 </span>
                               </div>
-                              <h3 className="text-sm font-display font-semibold text-white group-hover:text-candy-gold transition-colors leading-snug mb-2">
+                              <h3
+                                className={`text-sm font-display font-semibold transition-colors leading-snug mb-2 ${
+                                  isDay
+                                    ? 'text-[#4A0F24] group-hover:text-[#8F2D49]'
+                                    : 'text-white group-hover:text-blush'
+                                }`}
+                              >
                                 {item.title}
                               </h3>
                               {item.summary && (
@@ -440,11 +577,19 @@ export const GlobalIntelSection = ({ active = false, onModalToggle }) => {
                               )}
                             </div>
 
-                            <div className="mt-3.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[10.5px] font-mono text-text-muted">
+                            <div
+                              className={`mt-3.5 pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-mono text-text-muted ${
+                                isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
+                              }`}
+                            >
                               <span className="truncate uppercase tracking-[0.1em]">
                                 {item.source}
                               </span>
-                              <span className="inline-flex items-center gap-1 text-candy-gold shrink-0">
+                              <span
+                                className={`inline-flex items-center gap-1 shrink-0 ${
+                                  isDay ? 'text-[#8F2D49]' : 'text-blush'
+                                }`}
+                              >
                                 <span>READ</span>
                                 <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                               </span>

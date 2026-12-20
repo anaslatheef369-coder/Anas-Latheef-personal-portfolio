@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-// Exact kyh.io beveled pointer SVG arrow, gilded in signature Candy Golden gradient
+// Exact kyh.io beveled pointer SVG arrow, styled in Blush & Rose gradient
 const KYH_GOLD_CURSOR_URI =
-  'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFF3AE%22%2F%3E%3Cstop%20offset%3D%220.52%22%20stop-color%3D%22%23FFD24C%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23F59E0B%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23g)%22%20stroke%3D%22%23FFF8D6%22%20stroke-width%3D%221.35%22%2F%3E%3C%2Fsvg%3E") 2 2, auto';
+  'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFEAEE%22%2F%3E%3Cstop%20offset%3D%220.52%22%20stop-color%3D%22%23F6CBD4%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23EA89A2%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23g)%22%20stroke%3D%22%23FFF1F4%22%20stroke-width%3D%221.35%22%2F%3E%3C%2Fsvg%3E") 2 2, auto';
 
 const KYH_POINTER_CURSOR_URI =
-  'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFF3AE%22%2F%3E%3Cstop%20offset%3D%220.45%22%20stop-color%3D%22%23FFD24C%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23FF5C8D%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23p)%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%221.45%22%2F%3E%3C%2Fsvg%3E") 2 2, pointer';
+  'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2222%22%20height%3D%2228%22%20viewBox%3D%22-1%20-1%2020%2026%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FFEAEE%22%2F%3E%3Cstop%20offset%3D%220.45%22%20stop-color%3D%22%23F6CBD4%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23EA89A2%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.717%202.22918L15.9831%2015.8743C16.5994%2016.5083%2016.1503%2017.5714%2015.2661%2017.5714H9.35976C8.59988%2017.5714%207.86831%2017.8598%207.3128%2018.3783L2.68232%2022.7C2.0431%2023.2966%201%2022.8434%201%2021.969V2.92626C1%202.02855%202.09122%201.58553%202.717%202.22918Z%22%20fill%3D%22url(%23p)%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%221.45%22%2F%3E%3C%2Fsvg%3E") 2 2, pointer';
 
-const CONFETTI_COLORS = ['#FFD24C', '#FFF0A6', '#FF8C42', '#FF5C8D', '#38F2D6', '#9B87FF'];
+const CONFETTI_COLORS = ['#F6CBD4', '#FFEAEE', '#EA89A2', '#F1AABA', '#2DC92A', '#4A0F24'];
 const ANTARCTIC_ICE_COLORS = ['#E8FFFF', '#7CFFF9', '#57B8FF', '#BCEBFF', '#FFFFFF'];
 
 const SLIDE_QUIPS = ['Wheee!', 'Belly slide!', 'Warp slide!'];
 const ANTARCTIC_SLIDE_QUIPS = ['Ice slide! ❄️', 'Glacier glide!', 'Wheee! 🧊'];
-const POKE_QUIPS = ['Squawk!', 'Candy gold!', 'To orbit!'];
+const POKE_QUIPS = ['Squawk!', 'Blush orbit!', 'To orbit!'];
 const ANTARCTIC_POKE_QUIPS = ['Brrr! ❄️', 'Antarctica! 🧊', 'Aurora time! ✨'];
 const PET_QUIPS = ['♥', '*happy flap*', '✨'];
 const JUMP_QUIPS = ['!', 'eep!', '✦'];
@@ -770,20 +770,20 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
       >
         <defs>
           <linearGradient id="kyhPenguinBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={showAntarctic ? '#182C48' : '#1D1830'} />
-            <stop offset="100%" stopColor={showAntarctic ? '#0B172B' : '#0C0918'} />
+            <stop offset="0%" stopColor={showAntarctic ? '#182C48' : '#300012'} />
+            <stop offset="100%" stopColor={showAntarctic ? '#0B172B' : '#130004'} />
           </linearGradient>
           <linearGradient id="kyhGhostFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFF9F2" stopOpacity="0.96" />
-            <stop offset="65%" stopColor="#E6DCFF" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#9B87FF" stopOpacity="0.62" />
+            <stop offset="0%" stopColor="#FFF1F4" stopOpacity="0.96" />
+            <stop offset="65%" stopColor="#FFE4EA" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#EA89A2" stopOpacity="0.62" />
           </linearGradient>
           <filter id="kyhSoftGlow" x="-40%" y="-40%" width="180%" height="180%">
             <feDropShadow
               dx="0"
               dy="3"
               stdDeviation="4.5"
-              floodColor={showAntarctic ? '#58FFF5' : '#FFD24C'}
+              floodColor={showAntarctic ? '#58FFF5' : '#F6CBD4'}
               floodOpacity={showAntarctic ? '0.45' : '0.28'}
             />
           </filter>
@@ -795,14 +795,14 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
             <path
               ref={scarfTail2Ref}
               fill="none"
-              stroke={showAntarctic ? '#57B8FF' : '#FF5C8D'}
+              stroke={showAntarctic ? '#57B8FF' : '#EA89A2'}
               strokeWidth="4.5"
               strokeLinecap="round"
             />
             <path
               ref={scarfTail1Ref}
               fill="none"
-              stroke={showAntarctic ? '#58FFF5' : '#FFD24C'}
+              stroke={showAntarctic ? '#58FFF5' : '#F6CBD4'}
               strokeWidth="5.2"
               strokeLinecap="round"
             />
@@ -831,10 +831,10 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
 
               {/* Left & Right Candy-Tangerine Webbed Feet */}
               <g ref={leftFootRef}>
-                <ellipse cx="-6" cy="0" rx="5.5" ry="2.6" fill="#FF8C42" />
+                <ellipse cx="-6" cy="0" rx="5.5" ry="2.6" fill="#EA89A2" />
               </g>
               <g ref={rightFootRef}>
-                <ellipse cx="6" cy="0" rx="5.5" ry="2.6" fill="#FF8C42" />
+                <ellipse cx="6" cy="0" rx="5.5" ry="2.6" fill="#EA89A2" />
               </g>
 
               {/* Left Flipper */}
@@ -845,8 +845,8 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                   rx="4.2"
                   ry="11"
                   transform="rotate(14, -13, -19)"
-                  fill={showAntarctic ? '#142640' : '#181228'}
-                  stroke={showAntarctic ? '#58FFF5' : '#FFD24C'}
+                  fill={showAntarctic ? '#142640' : '#300012'}
+                  stroke={showAntarctic ? '#58FFF5' : '#F6CBD4'}
                   strokeOpacity="0.38"
                   strokeWidth="0.8"
                 />
@@ -859,7 +859,7 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                 rx="14.5"
                 ry="19"
                 fill="url(#kyhPenguinBody)"
-                stroke={showAntarctic ? 'rgba(88,255,245,0.48)' : 'rgba(255,210,76,0.35)'}
+                stroke={showAntarctic ? 'rgba(88,255,245,0.48)' : 'rgba(246, 203, 212,0.35)'}
                 strokeWidth="1"
               />
               {/* Pearl Belly */}
@@ -870,7 +870,7 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                 cy="-35"
                 r="11.5"
                 fill="url(#kyhPenguinBody)"
-                stroke={showAntarctic ? 'rgba(88,255,245,0.45)' : 'rgba(255,210,76,0.3)'}
+                stroke={showAntarctic ? 'rgba(88,255,245,0.45)' : 'rgba(246, 203, 212,0.3)'}
                 strokeWidth="0.9"
               />
               {/* Cheek Patch */}
@@ -898,8 +898,8 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                   rx="4"
                   ry="10.5"
                   transform="rotate(-14, 11.5, -19)"
-                  fill={showAntarctic ? '#142640' : '#181228'}
-                  stroke={showAntarctic ? '#58FFF5' : '#FFD24C'}
+                  fill={showAntarctic ? '#142640' : '#300012'}
+                  stroke={showAntarctic ? '#58FFF5' : '#F6CBD4'}
                   strokeOpacity="0.4"
                   strokeWidth="0.8"
                 />
@@ -912,7 +912,7 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                 width="22"
                 height="5.4"
                 rx="2.7"
-                fill={showAntarctic ? '#58FFF5' : '#FFD24C'}
+                fill={showAntarctic ? '#58FFF5' : '#F6CBD4'}
               />
               <rect
                 x="-4"
@@ -920,26 +920,26 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                 width="5"
                 height="5.4"
                 rx="1"
-                fill={showAntarctic ? '#57B8FF' : '#FF5C8D'}
+                fill={showAntarctic ? '#57B8FF' : '#EA89A2'}
               />
 
               {/* Eyes + Tracking Pupils + Blink Lids */}
               <circle cx="1.5" cy="-35.5" r="2.6" fill="#FFFFFF" />
               <circle cx="7.4" cy="-35.5" r="2.4" fill="#FFFFFF" />
               <g ref={pupilsRef}>
-                <circle cx="2" cy="-35.5" r="1.45" fill="#0B0714" />
-                <circle cx="7.8" cy="-35.5" r="1.35" fill="#0B0714" />
+                <circle cx="2" cy="-35.5" r="1.45" fill="#1D0008" />
+                <circle cx="7.8" cy="-35.5" r="1.35" fill="#1D0008" />
                 <circle cx="2.5" cy="-36.2" r="0.55" fill="#FFFFFF" />
                 <circle cx="8.2" cy="-36.2" r="0.5" fill="#FFFFFF" />
               </g>
               <g ref={eyelidsRef} style={{ opacity: 0 }}>
-                <line x1="-0.8" y1="-35.5" x2="3.8" y2="-35.5" stroke="#151026" strokeWidth="1.8" strokeLinecap="round" />
-                <line x1="5.2" y1="-35.5" x2="9.6" y2="-35.5" stroke="#151026" strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="-0.8" y1="-35.5" x2="3.8" y2="-35.5" stroke="#300012" strokeWidth="1.8" strokeLinecap="round" />
+                <line x1="5.2" y1="-35.5" x2="9.6" y2="-35.5" stroke="#300012" strokeWidth="1.8" strokeLinecap="round" />
               </g>
 
               {/* Rosy Cheek & Beak */}
-              <ellipse cx="-1.5" cy="-32.5" rx="2.1" ry="1.2" fill="#FF5C8D" opacity="0.65" />
-              <path d="M 8.5 -34.2 L 15.2 -32.2 L 8.5 -30.2 Z" fill="#FFD24C" stroke="#FF8C42" strokeWidth="0.7" />
+              <ellipse cx="-1.5" cy="-32.5" rx="2.1" ry="1.2" fill="#EA89A2" opacity="0.65" />
+              <path d="M 8.5 -34.2 L 15.2 -32.2 L 8.5 -30.2 Z" fill="#F6CBD4" stroke="#EA89A2" strokeWidth="0.7" />
             </g>
           )}
 
@@ -949,22 +949,22 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
                 ref={ghostTailRef}
                 d="M -16 -10 C -16 -36, -12 -46, 0 -46 C 12 -46, 16 -36, 16 -10 Q 11 1, 6 -3 Q 0 3, -5 -3 Q -11 1, -16 -10 Z"
                 fill="url(#kyhGhostFill)"
-                stroke="#FFD24C"
+                stroke="#F6CBD4"
                 strokeOpacity="0.55"
                 strokeWidth="1.2"
               />
-              <circle cx="-4" cy="-31" r="2.7" fill="#120C22" />
-              <circle cx="5.5" cy="-31" r="2.7" fill="#120C22" />
+              <circle cx="-4" cy="-31" r="2.7" fill="#300012" />
+              <circle cx="5.5" cy="-31" r="2.7" fill="#300012" />
               <g ref={pupilsRef}>
-                <circle cx="-3.3" cy="-31.5" r="1.05" fill="#FFD24C" />
-                <circle cx="6.2" cy="-31.5" r="1.05" fill="#FFD24C" />
+                <circle cx="-3.3" cy="-31.5" r="1.05" fill="#F6CBD4" />
+                <circle cx="6.2" cy="-31.5" r="1.05" fill="#F6CBD4" />
               </g>
               <g ref={eyelidsRef} style={{ opacity: 0 }}>
-                <line x1="-6.8" y1="-31" x2="-1.2" y2="-31" stroke="#120C22" strokeWidth="2" strokeLinecap="round" />
-                <line x1="2.7" y1="-31" x2="8.3" y2="-31" stroke="#120C22" strokeWidth="2" strokeLinecap="round" />
+                <line x1="-6.8" y1="-31" x2="-1.2" y2="-31" stroke="#300012" strokeWidth="2" strokeLinecap="round" />
+                <line x1="2.7" y1="-31" x2="8.3" y2="-31" stroke="#300012" strokeWidth="2" strokeLinecap="round" />
               </g>
-              <ellipse cx="-8.5" cy="-27" rx="2.4" ry="1.3" fill="#FF5C8D" opacity="0.6" />
-              <ellipse cx="9.8" cy="-27" rx="2.4" ry="1.3" fill="#FF5C8D" opacity="0.6" />
+              <ellipse cx="-8.5" cy="-27" rx="2.4" ry="1.3" fill="#EA89A2" opacity="0.6" />
+              <ellipse cx="9.8" cy="-27" rx="2.4" ry="1.3" fill="#EA89A2" opacity="0.6" />
             </g>
           )}
         </g>
@@ -982,8 +982,8 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
             key={bubble.key}
             className={`kyh-speech-bubble whitespace-nowrap rounded-full border-[1.5px] px-2.5 py-1 text-[11px] font-mono font-semibold shadow-[0_6px_20px_rgba(0,0,0,0.55)] ${
               showAntarctic
-                ? 'border-candy-mint/85 bg-[#081A28]/92 text-[#C8FFFF]'
-                : 'border-candy-gold/75 bg-[#120C20]/92 text-candy-goldLight'
+                ? 'border-[#58FFF5]/85 bg-[#081A28]/90 text-[#C8FFFF]'
+                : 'border-blush/75 bg-[#4A0F24]/90 text-blush-light'
             }`}
           >
             {bubble.text}
@@ -1000,15 +1000,15 @@ export const CustomCursor = ({ companionMode = 'penguin', suppressCompanion = fa
       >
         {chatText && (
           <div
-            className="block w-max max-w-60 rounded-xl rounded-tl-sm px-2.5 py-1 text-xs leading-snug font-semibold break-words text-[#090612] shadow-[0_8px_24px_rgba(255,210,76,0.38)]"
+            className="block w-max max-w-60 rounded-xl rounded-tl-sm px-2.5 py-1 text-xs leading-snug font-semibold break-words text-[#1D0008] shadow-[0_8px_24px_rgba(246,203,212,0.38)]"
             style={{
               background: showAntarctic
                 ? 'linear-gradient(180deg, #E8FFFF 0%, #58FFF5 55%, #57B8FF 100%)'
-                : 'linear-gradient(180deg, #FFF3AE 0%, #FFD24C 60%, #FF9B42 100%)',
+                : 'linear-gradient(180deg, #FFEAEE 0%, #F6CBD4 60%, #EA89A2 100%)',
             }}
           >
             <span>{chatText}</span>
-            <span className="kyh-caret ml-0.5 inline-block h-3 w-[1.5px] align-middle bg-[#090612]" />
+            <span className="kyh-caret ml-0.5 inline-block h-3 w-[1.5px] align-middle bg-[#1D0008]" />
           </div>
         )}
       </div>

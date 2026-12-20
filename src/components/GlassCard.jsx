@@ -35,7 +35,7 @@ export const GlassCard = ({ children, className, tilt = true, glow = true, ...pr
         <div
           className="pointer-events-none absolute -inset-px rounded-2xl opacity-50 transition-opacity duration-300"
           style={{
-            background: `radial-gradient(400px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(99, 102, 241, 0.15), transparent 40%)`,
+            background: `radial-gradient(400px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(246, 203, 212, 0.15), transparent 40%)`,
           }}
         />
       )}

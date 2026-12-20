@@ -591,36 +591,36 @@ void main() {
   float lampSpec = pow(max(dot(R, L), 0.0), 64.0);
   float fresnel  = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
 
-  // Signature Candy Golden + Aqua + Candy Tangerine accent per cube
-  vec3 cGold   = vec3(1.00, 0.82, 0.30);
-  vec3 cAqua   = vec3(0.24, 0.96, 0.88);
-  vec3 cOrange = vec3(1.00, 0.54, 0.24);
-  vec3 cSky    = vec3(0.36, 0.74, 1.00);
+  // Signature Blush + Rose + rare Kelly Green accent per cube
+  vec3 cBlush   = vec3(0.965, 0.796, 0.831);
+  vec3 cRose    = vec3(0.918, 0.537, 0.635);
+  vec3 cBlushLt = vec3(1.000, 0.918, 0.933);
+  vec3 cKelly   = vec3(0.176, 0.788, 0.165);
 
-  vec3 accent = vTint < 0.42
-    ? cGold
-    : vTint < 0.76
-      ? mix(cAqua, cSky, 0.45)
-      : cOrange;
+  vec3 accent = vTint < 0.52
+    ? cBlush
+    : vTint < 0.88
+      ? cRose
+      : cKelly;
 
-  // Brushed dark obsidian-metallic cube face with clear directional facet separation (so 3D depth pops!)
-  vec3 faceDark = vec3(0.055, 0.075, 0.145);
-  vec3 faceMid  = mix(vec3(0.14, 0.21, 0.36), accent * 0.65, 0.28);
+  // Brushed Deep Wine metallic cube face with clear directional facet separation (so 3D depth pops!)
+  vec3 faceDark = vec3(0.11, 0.015, 0.048);
+  vec3 faceMid  = mix(vec3(0.29, 0.06, 0.14), accent * 0.65, 0.28);
   vec3 faceCol  = mix(faceDark, faceMid, keyDiff * 0.72 + fillDiff * 0.28);
 
   // Sweeping studio light catching the cube faces cleanly
   faceCol += accent * lampDiff * atten * 0.78;
-  faceCol += vec3(0.96, 0.98, 1.0) * (keySpec * 0.55 + lampSpec * atten * 1.15);
+  faceCol += vec3(0.98, 0.94, 0.96) * (keySpec * 0.55 + lampSpec * atten * 1.15);
 
   // Razor-sharp glowing metallic edge bevels defining every individual 3D cube clearly!
-  vec3 bevelCol = mix(accent, vec3(1.0, 0.96, 0.86), outerRim * 0.55);
+  vec3 bevelCol = mix(accent, vec3(1.0, 0.95, 0.96), outerRim * 0.55);
   vec3 col = mix(faceCol, bevelCol * (0.85 + 0.65 * atten + 0.35 * keyDiff), edgeBevel * 0.85);
 
   // Subtle metallic Fresnel sheen on angled faces
   col += accent * fresnel * 0.32;
 
   // Crisp lock-in & flip-crystallization energy flash
-  vec3 flashHue = mix(cGold, vec3(1.0, 0.99, 0.95), 0.55);
+  vec3 flashHue = mix(cBlushLt, vec3(1.0, 0.98, 0.99), 0.55);
   col += flashHue * vFlash * (0.75 + edgeBevel * 0.85);
 
   // Clean ACES filmic highlight roll-off
@@ -727,7 +727,7 @@ const ShaderPlanet = ({
   segments = 56,
   spinSpeed = 0.25,
   axialTilt = [0, 0, 0.1],
-  atmoColor = '#FFD24C',
+  atmoColor = '#F6CBD4',
   atmoStrength = 0.45,
   ring = null,
   hasClouds = false,
@@ -941,7 +941,7 @@ const OrbitingHeroPlanet = ({
   ring = null,
   hasClouds = false,
   moon = null,
-  orbitTint = '#FFD24C',
+  orbitTint = '#F6CBD4',
   sunRef,
   speedRef,
   registerBody,
@@ -1022,7 +1022,7 @@ const OrbitingHeroPlanet = ({
           <mesh ref={reticleRef} visible={false}>
             <ringGeometry args={[size * 1.42, size * 1.58, 48]} />
             <meshBasicMaterial
-              color="#FFD24C"
+              color="#F6CBD4"
               transparent
               opacity={0.92}
               side={THREE.DoubleSide}
@@ -1090,6 +1090,7 @@ const HeroSolarSystem = ({
   hoverTitleRef,
   hoverSubRef,
   heroSurfaceRef,
+  isDay = false,
 }) => {
   const systemRef = useRef();
   const sunMeshRef = useRef();
@@ -1292,7 +1293,7 @@ const HeroSolarSystem = ({
       <mesh ref={sunReticleRef} visible={false}>
         <ringGeometry args={[1.08, 1.15, 64]} />
         <meshBasicMaterial
-          color="#FFF0A6"
+          color="#FFEAEE"
           transparent
           opacity={0.85}
           side={THREE.DoubleSide}
@@ -1344,7 +1345,7 @@ const HeroSolarSystem = ({
         initialAngle={0.9}
         atmoColor="#C4BEB4"
         atmoStrength={0.12}
-        orbitTint="#FFD24C"
+        orbitTint={isDay ? '#7A1F3D' : '#F6CBD4'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1361,7 +1362,7 @@ const HeroSolarSystem = ({
         initialAngle={2.5}
         atmoColor="#FFE08C"
         atmoStrength={0.55}
-        orbitTint="#FFD24C"
+        orbitTint={isDay ? '#8F2D49' : '#FFEAEE'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1381,7 +1382,7 @@ const HeroSolarSystem = ({
         atmoStrength={0.65}
         hasClouds
         moon={{ radius: 0.055, distance: 2.05, speed: 1.5 }}
-        orbitTint="#57B8FF"
+        orbitTint={isDay ? '#7A1F3D' : '#F1AABA'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1399,7 +1400,7 @@ const HeroSolarSystem = ({
         axialTilt={[0.08, 0, 0.44]}
         atmoColor="#FF7A5A"
         atmoStrength={0.38}
-        orbitTint="#FF5C8D"
+        orbitTint={isDay ? '#8F2D49' : '#EA89A2'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1420,7 +1421,7 @@ const HeroSolarSystem = ({
         axialTilt={[0.04, 0, 0.05]}
         atmoColor="#FFAB73"
         atmoStrength={0.28}
-        orbitTint="#FF8C42"
+        orbitTint={isDay ? '#7A1F3D' : '#F6CBD4'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1436,10 +1437,10 @@ const HeroSolarSystem = ({
         spinSpeed={0.82}
         initialAngle={3.65}
         axialTilt={[0.24, 0, -0.46]}
-        atmoColor="#FFD24C"
+        atmoColor="#FFE0B5"
         atmoStrength={0.32}
         ring={{ variant: 'saturn', inner: 1.32, outer: 2.34 }}
-        orbitTint="#FFD24C"
+        orbitTint={isDay ? '#8F2D49' : '#F1AABA'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1455,10 +1456,10 @@ const HeroSolarSystem = ({
         spinSpeed={-0.6}
         initialAngle={5.1}
         axialTilt={[0.1, 0, 1.48]}
-        atmoColor="#38F2D6"
+        atmoColor="#5CF4E0"
         atmoStrength={0.48}
         ring={{ variant: 'uranus', inner: 1.38, outer: 1.76 }}
-        orbitTint="#38F2D6"
+        orbitTint={isDay ? '#7A1F3D' : '#FFEAEE'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1477,7 +1478,7 @@ const HeroSolarSystem = ({
         atmoColor="#769CFF"
         atmoStrength={0.58}
         ring={{ variant: 'neptune', inner: 1.4, outer: 1.74 }}
-        orbitTint="#9B87FF"
+        orbitTint={isDay ? '#8F2D49' : '#EA89A2'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1502,7 +1503,7 @@ const StationPlanet = ({
   moon = null,
   spinSpeed = 0.14,
   lightDir = [0.8, 0.35, 0.65],
-  orbitalHaloColor = '#FFD24C',
+  orbitalHaloColor = '#F6CBD4',
 }) => {
   const floatRef = useRef();
 
@@ -2034,7 +2035,9 @@ export const ElementalUniverse = ({
   focusZoomRef,
   focusLightRef,
   autoSpinRef,
+  themeMode = 'night',
 }) => {
+  const isDay = themeMode === 'day';
   const starfieldRef = useRef();
   const candyDustRef = useRef();
 
@@ -2051,12 +2054,12 @@ export const ElementalUniverse = ({
     const col = new Float32Array(count * 3);
 
     const spectral = [
-      new THREE.Color('#FFFBF5'),
-      new THREE.Color('#FFF0A6'), // Candy Gold Star
-      new THREE.Color('#FFD24C'), // Rich Candy Gold
-      new THREE.Color('#CDE6FF'), // Blue-white O/B star
-      new THREE.Color('#FFC6D8'), // Soft Candy Rose dwarf
-      new THREE.Color('#A8E8FF'), // Candy Aqua star
+      new THREE.Color('#FFF1F4'),
+      new THREE.Color('#FFEAEE'),
+      new THREE.Color('#F6CBD4'),
+      new THREE.Color('#FFE4EA'),
+      new THREE.Color('#EA89A2'),
+      new THREE.Color('#FFF6F7'),
     ];
 
     for (let i = 0; i < count; i++) {
@@ -2076,11 +2079,13 @@ export const ElementalUniverse = ({
     const dPos = new Float32Array(dCount * 3);
     const dCol = new Float32Array(dCount * 3);
     const candyNebula = [
-      new THREE.Color('#FFD24C'),
-      new THREE.Color('#FF8C42'),
-      new THREE.Color('#FF5C8D'),
-      new THREE.Color('#38F2D6'),
-      new THREE.Color('#9B87FF'),
+      new THREE.Color('#F6CBD4'),
+      new THREE.Color('#EA89A2'),
+      new THREE.Color('#6E3B49'),
+      new THREE.Color('#FFEAEE'),
+      new THREE.Color('#F1AABA'),
+      new THREE.Color('#F6CBD4'),
+      new THREE.Color('#2DC92A'),
     ];
     for (let i = 0; i < dCount; i++) {
       dPos[i * 3] = (rand() - 0.5) * 22;
@@ -2109,14 +2114,21 @@ export const ElementalUniverse = ({
         candyDustRef={candyDustRef}
       />
 
-      <fog attach="fog" args={['#06040C', 16, 52]} />
+      <fog key={isDay ? 'fog-day' : 'fog-night'} attach="fog" args={[isDay ? '#FFEAEE' : '#130004', 16, 52]} />
 
-      {/* Subtle ambient + warm solar fill for 3D instanced asteroid belt */}
-      <ambientLight intensity={0.28} color="#DCE6FF" />
-      <directionalLight position={[8, 6, 8]} intensity={1.6} color="#FFF4D6" />
+      {/* Ambient + directional light tuned for Day/Night background view */}
+      <ambientLight intensity={isDay ? 0.82 : 0.28} color={isDay ? '#FFF6F8' : '#FFE8EE'} />
+      <directionalLight position={[8, 6, 8]} intensity={isDay ? 2.1 : 1.6} color={isDay ? '#FFFFFF' : '#FFF1F4'} />
 
-      {/* Crisp Deep-Space Spectral Starfield */}
-      <Points ref={starfieldRef} positions={starPos} colors={starCol} stride={3} frustumCulled={false}>
+      {/* Crisp Deep-Space Spectral Starfield (hidden in Day view) */}
+      <Points
+        ref={starfieldRef}
+        visible={!isDay}
+        positions={starPos}
+        colors={starCol}
+        stride={3}
+        frustumCulled={false}
+      >
         <PointMaterial
           transparent
           vertexColors
@@ -2128,16 +2140,17 @@ export const ElementalUniverse = ({
         />
       </Points>
 
-      {/* Soft Candy-Golden & Candy Nebula Stardust */}
+      {/* Soft Blush & Wine Stardust / Sunlit Motes */}
       <Points ref={candyDustRef} positions={dustPos} colors={dustCol} stride={3} frustumCulled={false}>
         <PointMaterial
+          key={isDay ? 'dust-day' : 'dust-night'}
           transparent
           vertexColors
           size={0.14}
           sizeAttenuation
           depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          opacity={0.34}
+          blending={isDay ? THREE.NormalBlending : THREE.AdditiveBlending}
+          opacity={isDay ? 0.18 : 0.34}
         />
       </Points>
 
@@ -2154,6 +2167,7 @@ export const ElementalUniverse = ({
         hoverTitleRef={hoverTitleRef}
         hoverSubRef={hoverSubRef}
         heroSurfaceRef={heroSurfaceRef}
+        isDay={isDay}
       />
       <TemryshBubbleField3D
         scrollStateRef={scrollStateRef}
@@ -2187,7 +2201,7 @@ export const ElementalUniverse = ({
         hasClouds
         spinSpeed={0.11}
         lightDir={[0.78, 0.34, 0.56]}
-        orbitalHaloColor="#57B8FF"
+        orbitalHaloColor={isDay ? '#7A1F3D' : '#FFEAEE'}
         moon={{ radius: 0.31, distance: 1.92, speed: 0.38 }}
       />
 
@@ -2197,12 +2211,12 @@ export const ElementalUniverse = ({
         planet="saturn"
         radius={1.36}
         axialTilt={[0.38, 0, -0.34]}
-        atmoColor="#FFD24C"
+        atmoColor="#FFE0B5"
         atmoStrength={0.44}
         ring={{ variant: 'saturn', inner: 1.32, outer: 2.38 }}
         spinSpeed={0.15}
         lightDir={[-0.72, 0.42, 0.62]}
-        orbitalHaloColor="#FFD24C"
+        orbitalHaloColor={isDay ? '#8F2D49' : '#F1AABA'}
       />
 
       {/* STATION 04 (PROJECTS): CLOSE-UP MARS + CRATERED TERRAIN + PHOBOS */}
@@ -2215,7 +2229,7 @@ export const ElementalUniverse = ({
         atmoStrength={0.46}
         spinSpeed={0.13}
         lightDir={[0.82, 0.32, 0.54]}
-        orbitalHaloColor="#FF5C8D"
+        orbitalHaloColor={isDay ? '#8F2D49' : '#EA89A2'}
         moon={{ radius: 0.16, distance: 1.82, speed: 0.68 }}
       />
 
@@ -2229,7 +2243,7 @@ export const ElementalUniverse = ({
         atmoStrength={0.34}
         spinSpeed={0.19}
         lightDir={[-0.76, 0.35, 0.62]}
-        orbitalHaloColor="#FF8C42"
+        orbitalHaloColor={isDay ? '#7A1F3D' : '#F6CBD4'}
         moon={{ radius: 0.22, distance: 1.85, speed: 0.52 }}
       />
 
@@ -2244,7 +2258,7 @@ export const ElementalUniverse = ({
         ring={{ variant: 'neptune', inner: 1.4, outer: 1.92 }}
         spinSpeed={0.16}
         lightDir={[-0.7, 0.38, 0.66]}
-        orbitalHaloColor="#9B87FF"
+        orbitalHaloColor={isDay ? '#8F2D49' : '#EA89A2'}
         moon={{ radius: 0.2, distance: 2.02, speed: -0.45 }}
       />
     </group>

@@ -1,4 +1,12 @@
 /** @type {import('tailwindcss').Config} */
+// ============================================================================
+// THEME: Blush × Deep Wine × Kelly Green
+// 60% Deep Wine family  → canvas, panels, cards, scrims
+// 30% Blush family      → text accents, headings, borders, links, active states
+// 10% Kelly Green       → ONE primary CTA per view, live/online status, focus ring
+// Rules (measured WCAG 2): text on Kelly = Deep Wine (6.86:1), never white (2.21:1);
+// never place Kelly on Blush (1.52:1).
+// ============================================================================
 export default {
   content: [
     "./index.html",
@@ -7,44 +15,47 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "#07050E", // Deep cosmic blackberry obsidian
-        surface: "rgba(18, 12, 28, 0.72)", // Smoked plum-obsidian glass
-        border: "rgba(255, 210, 76, 0.24)", // Candy golden rim
+        canvas: "rgb(var(--bg-canvas-rgb) / <alpha-value>)", // Wine Night (night) / Day Sky (day)
+        surface: "var(--bg-surface)", // Deep Wine glass (night) / Luminous white glass (day)
+        border: "var(--border-accent)", // Blush rim (night) / Deep Wine rim (day)
+        wine: {
+          DEFAULT: "#4A0F24", // Deep Wine (brand) — cards, raised panels
+          night: "#130004", // 975 — canvas
+          deep: "#1D0008", // 950 — inset controls / chips
+          900: "#300012", // panels / modals
+          800: "#4A0F24", // = DEFAULT
+          700: "#592333", // hover surface
+          600: "#6E3B49", // strong border
+        },
+        blush: {
+          DEFAULT: "#F6CBD4", // Blush (brand) — accents, headings, borders
+          light: "#FFEAEE", // highlight text
+          pale: "#FFF1F4", // body text
+          mid: "#F1AABA", // mid-rose category/accent step (8.09:1 on wine)
+          dusty: "#D8B2BA", // dusty blush accent step (7.94:1 on wine)
+          muted: "#C2AAAF", // secondary text (6.98:1 on Deep Wine)
+        },
+        rose: {
+          DEFAULT: "#EA89A2", // Saturated Blush (same hue) — gradients, secondary category accent
+          deep: "#8F2D49", // Accessible berry-rose for Day mode (7.50:1 on #FFF6F8)
+        },
+        kelly: {
+          DEFAULT: "#2DC92A", // Kelly Green (brand) — primary action + live status
+          light: "#71E26A", // hover
+          deep: "#1A7F18", // pressed
+          dark: "#125E10", // Kelly-700 for small status text on Day backgrounds (7.51:1)
+        },
         primary: {
-          DEFAULT: "#FFD24C", // Signature Candy Golden
-          light: "#FFF0A6", // Spun Sugar Gold
-          gold: "#FFD24C", // Candy Golden
-          amber: "#FFB347", // Candy Butterscotch
-          gradient: "#FF5C8D", // Candy Strawberry Rose
-        },
-        candy: {
-          gold: "#FFD24C", // Signature Candy Golden
-          goldLight: "#FFF0A6",
-          goldDeep: "#F5A623",
-          tangerine: "#FF8C42", // Candy Tangerine (from solar orange)
-          strawberry: "#FF5C8D", // Candy Strawberry (from solar coral)
-          mint: "#38F2D6", // Candy Mint (from cosmic teal)
-          sky: "#57B8FF", // Candy Cotton-Sky (from Earth blue)
-          grape: "#9B87FF", // Candy Grape-Periwinkle (from cosmic violet / Neptune)
-          peach: "#FFAB73", // Candy Peach (Jupiter)
-        },
-        // Keep cosmic aliases mapped directly to respective candy colors for compatibility
-        cosmic: {
-          gold: "#FFD24C",
-          orange: "#FF8C42",
-          amber: "#FFD24C",
-          coral: "#FF5C8D",
-          teal: "#38F2D6",
-          violet: "#9B87FF",
-          sky: "#57B8FF",
+          DEFAULT: "#F6CBD4",
+          light: "#FFEAEE",
         },
         status: {
-          green: "#38F2D6", // Candy Mint
-          red: "#FF5C8D", // Candy Strawberry
+          green: "#2DC92A",
+          red: "#EA89A2",
         },
         text: {
-          main: "#FFF9F2", // Warm sugar-pearl white
-          muted: "#C8B8D8", // Soft candy-lavender muted
+          main: "rgb(var(--text-main-rgb) / <alpha-value>)", // Blush-pale (night) / Deep Wine (day)
+          muted: "rgb(var(--text-muted-rgb) / <alpha-value>)", // Dusty blush (night) / Wine-600 (day)
         },
       },
       fontFamily: {
@@ -54,13 +65,13 @@ export default {
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
-        'candy-gold': '0 0 32px rgba(255, 210, 76, 0.38)',
-        'candy-gold-lg': '0 0 64px rgba(255, 210, 76, 0.45)',
-        'candy-berry': '0 0 30px rgba(255, 92, 141, 0.36)',
-        'candy-mint': '0 0 28px rgba(56, 242, 214, 0.34)',
-        'solar': '0 0 30px rgba(255, 210, 76, 0.35)',
-        'solar-lg': '0 0 60px rgba(255, 140, 66, 0.42)',
-        'amber': '0 0 25px rgba(255, 210, 76, 0.32)',
+        'blush': '0 0 32px rgba(246, 203, 212, 0.32)',
+        'blush-lg': '0 0 64px rgba(246, 203, 212, 0.38)',
+        'rose': '0 0 30px rgba(234, 137, 162, 0.34)',
+        'kelly': '0 0 28px rgba(45, 201, 42, 0.34)',
+        'solar': '0 0 30px rgba(246, 203, 212, 0.3)',
+        'solar-lg': '0 0 60px rgba(234, 137, 162, 0.36)',
+        'amber': '0 0 25px rgba(246, 203, 212, 0.28)',
       },
       animation: {
         'spin-slow': 'spin 28s linear infinite',

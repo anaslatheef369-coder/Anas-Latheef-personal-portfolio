@@ -11,8 +11,8 @@ export const PLANET_SECTORS = [
     au: 0.0,
     align: 'left',
     spacerVh: 240,
-    color: '#FFD24C', // Signature Candy Golden
-    gradient: 'radial-gradient(circle at 30% 30%, #FFF7CC, #FFD24C 52%, #FF8C42 100%)',
+    color: '#F6CBD4', // Blush
+    gradient: 'radial-gradient(circle at 30% 30%, #FFF1F4, #F6CBD4 52%, #EA89A2 100%)',
   },
   {
     id: 'about',
@@ -24,8 +24,8 @@ export const PLANET_SECTORS = [
     au: 1.0,
     align: 'left',
     spacerVh: 265,
-    color: '#57B8FF', // Candy Cotton-Sky Blue
-    gradient: 'radial-gradient(circle at 32% 30%, #B8E4FF 0%, #57B8FF 48%, #38F2D6 78%, #1B4F9C 100%)',
+    color: '#FFEAEE', // Blush Light
+    gradient: 'radial-gradient(circle at 32% 30%, #FFF1F4 0%, #FFEAEE 48%, #F6CBD4 78%, #6E3B49 100%)',
   },
   {
     id: 'skills',
@@ -37,8 +37,8 @@ export const PLANET_SECTORS = [
     au: 9.58,
     align: 'right',
     spacerVh: 280,
-    color: '#FFD24C', // Signature Candy Golden
-    gradient: 'radial-gradient(circle at 32% 28%, #FFF6C4, #FFD24C 56%, #E08E26 100%)',
+    color: '#F1AABA', // Mid Rose
+    gradient: 'radial-gradient(circle at 32% 28%, #FFEAEE, #F1AABA 56%, #6E3B49 100%)',
   },
   {
     id: 'projects',
@@ -50,8 +50,8 @@ export const PLANET_SECTORS = [
     au: 1.52,
     align: 'left',
     spacerVh: 280,
-    color: '#FF5C8D', // Candy Strawberry Rose
-    gradient: 'radial-gradient(circle at 30% 30%, #FFB0C8, #FF5C8D 55%, #B82954 100%)',
+    color: '#EA89A2', // Rose
+    gradient: 'radial-gradient(circle at 30% 30%, #F6CBD4, #EA89A2 55%, #4A0F24 100%)',
   },
   {
     id: 'intel',
@@ -63,8 +63,8 @@ export const PLANET_SECTORS = [
     au: 5.2,
     align: 'right',
     spacerVh: 265,
-    color: '#FF8C42', // Candy Tangerine
-    gradient: 'linear-gradient(155deg, #FFE4B8 0%, #FF8C42 40%, #FFD24C 60%, #FF5C8D 95%)',
+    color: '#D8B2BA', // Dusty Blush
+    gradient: 'linear-gradient(155deg, #FFEAEE 0%, #D8B2BA 45%, #EA89A2 75%, #4A0F24 100%)',
   },
   {
     id: 'contact',
@@ -76,13 +76,20 @@ export const PLANET_SECTORS = [
     au: 30.07,
     align: 'right',
     spacerVh: 245,
-    color: '#9B87FF', // Candy Grape-Periwinkle
-    gradient: 'radial-gradient(circle at 30% 28%, #D8D0FF, #9B87FF 55%, #4A38B8 100%)',
+    color: '#F6CBD4', // Blush
+    gradient: 'radial-gradient(circle at 30% 28%, #FFF1F4, #F6CBD4 55%, #4A0F24 100%)',
   },
 ];
 
-export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidden = false }) => {
+export const PlanetNav = ({
+  activeIndex,
+  progressFillRef,
+  onSelectStation,
+  hidden = false,
+  themeMode = 'night',
+}) => {
   const total = PLANET_SECTORS.length;
+  const isDay = themeMode === 'day';
 
   return (
     <nav
@@ -91,8 +98,9 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidde
         hidden ? 'opacity-0' : 'opacity-100'
       }`}
       style={{
-        background:
-          'linear-gradient(0deg, rgba(7,5,14,0.95) 0%, rgba(7,5,14,0.68) 62%, rgba(7,5,14,0) 100%)',
+        background: isDay
+          ? 'linear-gradient(0deg, rgba(255, 246, 248, 0.95) 0%, rgba(255, 246, 248, 0.72) 62%, rgba(255, 246, 248, 0) 100%)'
+          : 'linear-gradient(0deg, rgba(19, 0, 4, 0.95) 0%, rgba(19, 0, 4, 0.68) 62%, rgba(19, 0, 4, 0) 100%)',
       }}
     >
       <div
@@ -103,16 +111,23 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidde
         {/* Inner padded track so outer labels ("01 HOME", "06 NEPTUNE") sit dead-center beneath their dots */}
         <div className="px-6 sm:px-9">
           {/* Track Base Line */}
-          <div className="relative h-[2px] w-full bg-white/12 rounded-full">
-            {/* Pixel-exact full-width multi-stop candy gradient revealed via clip-path */}
+          <div
+            className={`relative h-[2px] w-full rounded-full ${
+              isDay ? 'bg-[#4A0F24]/15' : 'bg-white/12'
+            }`}
+          >
+            {/* Full-width Blush/Wine progress gradient revealed via clip-path */}
             <div
               ref={progressFillRef}
               className="absolute inset-0 rounded-full will-change-[clip-path]"
               style={{
                 clipPath: 'inset(0 100% 0 0)',
-                background:
-                  'linear-gradient(90deg, #FFD24C 0%, #57B8FF 20%, #FFD24C 40%, #FF5C8D 60%, #FF8C42 80%, #9B87FF 100%)',
-                boxShadow: '0 0 12px rgba(255, 210, 76, 0.7)',
+                background: isDay
+                  ? 'linear-gradient(90deg, #F6CBD4 0%, #8F2D49 45%, #4A0F24 100%)'
+                  : 'linear-gradient(90deg, #6E3B49 0%, #EA89A2 45%, #F6CBD4 100%)',
+                boxShadow: isDay
+                  ? '0 0 10px rgba(74, 15, 36, 0.25)'
+                  : '0 0 12px rgba(246, 203, 212, 0.55)',
               }}
             />
 
@@ -121,6 +136,7 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidde
               const pct = (idx / (total - 1)) * 100;
               const isActive = activeIndex === idx;
               const isPassed = idx <= activeIndex;
+              const nodeColor = isDay ? (isActive ? '#4A0F24' : '#8F2D49') : sector.color;
 
               return (
                 <button
@@ -139,11 +155,19 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidde
                         : 'w-2.5 h-2.5 group-hover:scale-125'
                     }`}
                     style={{
-                      background: isPassed ? sector.color : 'rgba(255,249,242,0.22)',
+                      background: isPassed
+                        ? nodeColor
+                        : isDay
+                          ? 'rgba(74, 15, 36, 0.25)'
+                          : 'rgba(255, 241, 244, 0.22)',
                       boxShadow: isActive
-                        ? `0 0 0 4px rgba(255, 210, 76, 0.18), 0 0 16px ${sector.color}`
+                        ? isDay
+                          ? '0 0 0 4px rgba(74, 15, 36, 0.14), 0 0 12px rgba(74, 15, 36, 0.28)'
+                          : `0 0 0 4px rgba(246, 203, 212, 0.18), 0 0 16px ${sector.color}`
                         : isPassed
-                          ? `0 0 8px ${sector.color}`
+                          ? isDay
+                            ? '0 0 6px rgba(143, 45, 73, 0.28)'
+                            : `0 0 8px ${sector.color}`
                           : 'none',
                     }}
                   />
@@ -152,11 +176,15 @@ export const PlanetNav = ({ activeIndex, progressFillRef, onSelectStation, hidde
                   <span
                     className={`absolute top-[33px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] tracking-[0.15em] uppercase transition-colors duration-300 ${
                       isActive
-                        ? 'text-candy-goldLight font-semibold opacity-100'
-                        : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'
+                        ? isDay
+                          ? 'text-[#4A0F24] font-semibold opacity-100'
+                          : 'text-blush-light font-semibold opacity-100'
+                        : isDay
+                          ? 'hidden md:block text-[#6E3B49]/80 group-hover:text-[#4A0F24] opacity-90'
+                          : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'
                     }`}
                   >
-                    <span style={{ color: isActive ? sector.color : undefined }} className="mr-1">
+                    <span style={{ color: isActive ? nodeColor : undefined }} className="mr-1">
                       {sector.number}
                     </span>
                     {sector.shortLabel}

@@ -12,6 +12,8 @@ import {
   Mail,
   Code,
   MessageSquare,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { ElementalUniverse } from './components/ElementalUniverse';
 import { AtomicNameReveal } from './components/AtomicNameReveal';
@@ -32,8 +34,8 @@ const SKILLS_LIST = [
     id: 'ai',
     title: 'AI Automation',
     icon: Brain,
-    accent: '#FFD24C',
-    glow: 'rgba(255, 210, 76, 0.32)',
+    accent: '#F6CBD4',
+    glow: 'rgba(246, 203, 212, 0.32)',
     desc: 'Deploying intelligent bots powered by Advanced AI (Anthropic, Claude, Gemini, OpenAI, Meta), automated data flow, and predictive analytics.',
     tags: ['OpenAI', 'Claude', 'Gemini', 'Python', 'Zapier'],
   },
@@ -41,8 +43,8 @@ const SKILLS_LIST = [
     id: 'inventory',
     title: 'Inventory Management',
     icon: Package,
-    accent: '#FF5C8D',
-    glow: 'rgba(255, 92, 141, 0.3)',
+    accent: '#EA89A2',
+    glow: 'rgba(234, 137, 162, 0.30)',
     desc: 'Demand planning, stock optimization, warehouse layout design, and supply chain synergy.',
     tags: ['Demand Planning', 'Stock Opt', 'Warehouse Layout'],
   },
@@ -50,8 +52,8 @@ const SKILLS_LIST = [
     id: 'logistics',
     title: 'Logistics Strategy',
     icon: BarChart2,
-    accent: '#FF8C42',
-    glow: 'rgba(255, 140, 66, 0.3)',
+    accent: '#F1AABA',
+    glow: 'rgba(241, 170, 186, 0.30)',
     desc: 'Routing, fleet management, cost reduction, and process streamlining from end to end.',
     tags: ['Fleet Routing', 'Cost Reduction', 'End-to-End Ops'],
   },
@@ -59,8 +61,8 @@ const SKILLS_LIST = [
     id: 'stack',
     title: 'Tech Stack & Tools',
     icon: Wrench,
-    accent: '#38F2D6',
-    glow: 'rgba(56, 242, 214, 0.28)',
+    accent: '#FFEAEE',
+    glow: 'rgba(255, 234, 238, 0.28)',
     desc: 'ERP Systems (Odoo, Zoho), Warehouse Management Systems (WMS), IMS, Next-Gen SaaS APIs.',
     tags: ['Odoo', 'Zoho', 'WMS', 'IMS', 'SaaS APIs'],
   },
@@ -68,8 +70,8 @@ const SKILLS_LIST = [
     id: 'bi',
     title: 'Data Analysis & BI',
     icon: FileSpreadsheet,
-    accent: '#9B87FF',
-    glow: 'rgba(155, 135, 255, 0.3)',
+    accent: '#D8B2BA',
+    glow: 'rgba(216, 178, 186, 0.30)',
     desc: 'Advanced Microsoft Excel (Power Pivot, XLOOKUP), Power BI, KPI Dashboarding.',
     tags: ['Power BI', 'Power Pivot', 'XLOOKUP', 'KPI Suites'],
   },
@@ -125,7 +127,7 @@ const SplitFlapText = ({ text }) => (
       ) : (
         <span
           key={idx}
-          className="split-flap-cell inline-flex items-center justify-center min-w-[15px] h-[20px] px-[2px] text-[11px] font-mono font-semibold text-candy-goldLight rounded-[2px]"
+          className="split-flap-cell inline-flex items-center justify-center min-w-[15px] h-[20px] px-[2px] text-[11px] font-mono font-semibold text-blush-light rounded-[2px]"
         >
           {ch}
         </span>
@@ -145,20 +147,45 @@ const useLiveClock = () => {
   return timeStr;
 };
 
-const ArrivalMissionBoard = () => {
+const ArrivalMissionBoard = ({ themeMode = 'night' }) => {
   const clock = useLiveClock();
+  const isDay = themeMode === 'day';
   return (
-    <div className="hidden xl:block pointer-events-auto w-full max-w-[376px] rounded-md border border-candy-gold/38 bg-gradient-to-b from-[#110B1E]/96 to-[#07050E]/97 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.8)] backdrop-blur-md">
-      <div className="flex items-center justify-between border-b border-candy-gold/20 pb-2.5 mb-3">
+    <div
+      className={`hidden xl:block pointer-events-auto w-full max-w-[376px] rounded-md border p-4 backdrop-blur-md transition-colors duration-300 ${
+        isDay
+          ? 'border-[#4A0F24]/25 bg-gradient-to-b from-white/90 to-[#FFEAEE]/95 shadow-[0_18px_44px_rgba(74,15,36,0.14)]'
+          : 'border-blush/40 bg-gradient-to-b from-[#4A0F24]/90 to-[#1D0008]/95 shadow-[0_18px_50px_rgba(0,0,0,0.8)]'
+      }`}
+    >
+      <div
+        className={`flex items-center justify-between border-b pb-2.5 mb-3 ${
+          isDay ? 'border-[#4A0F24]/15' : 'border-blush/20'
+        }`}
+      >
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono tracking-[0.2em] text-candy-grape uppercase">
+          <span
+            className={`text-[10px] font-mono tracking-[0.2em] uppercase ${
+              isDay ? 'text-[#8F2D49]' : 'text-rose'
+            }`}
+          >
             NEPTUNE ORBIT
           </span>
-          <span className="px-1.5 py-0.5 border border-candy-gold/35 text-[9px] font-mono tracking-[0.16em] text-candy-goldLight">
+          <span
+            className={`px-1.5 py-0.5 border text-[9px] font-mono tracking-[0.16em] ${
+              isDay
+                ? 'border-[#4A0F24]/25 text-[#4A0F24] bg-[#FFEAEE]'
+                : 'border-blush/35 text-blush-light'
+            }`}
+          >
             SECTOR 06
           </span>
         </div>
-        <span className="font-mono text-sm font-semibold tracking-[0.15em] text-candy-gold tabular-nums">
+        <span
+          className={`font-mono text-sm font-semibold tracking-[0.15em] tabular-nums ${
+            isDay ? 'text-[#4A0F24]' : 'text-blush'
+          }`}
+        >
           {clock}
         </span>
       </div>
@@ -169,15 +196,25 @@ const ArrivalMissionBoard = () => {
           <SplitFlapText text="YOUR OPERATIONS" />
         </div>
         <span>MISSION</span>
-        <span className="text-candy-goldLight/90">LOGISTICS · INVENTORY · AI</span>
+        <span className={isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush-light/90'}>
+          LOGISTICS · INVENTORY · AI
+        </span>
       </div>
 
-      <div className="flex items-center justify-between pt-2.5 border-t border-white/10 text-[10px] font-mono uppercase tracking-[0.16em]">
-        <span className="inline-flex items-center gap-1.5 text-candy-mint">
-          <span className="w-2 h-2 rounded-full bg-candy-mint shadow-[0_0_8px_#38F2D6]" />
+      <div
+        className={`flex items-center justify-between pt-2.5 border-t text-[10px] font-mono uppercase tracking-[0.16em] ${
+          isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
+        }`}
+      >
+        <span
+          className={`inline-flex items-center gap-1.5 ${
+            isDay ? 'text-[#125E10] font-semibold' : 'text-kelly'
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-kelly shadow-[0_0_8px_#2DC92A]" />
           ARRIVED · 30.07 AU
         </span>
-        <span className="text-candy-gold/85">SIGNAL LOCKED</span>
+        <span className={isDay ? 'text-[#4A0F24]/85' : 'text-blush/85'}>SIGNAL LOCKED</span>
       </div>
     </div>
   );
@@ -192,6 +229,30 @@ export default function App() {
   const [companionMode, setCompanionMode] = useState('penguin'); // 'penguin' | 'antarctic' | 'ghost' | 'off'
   const [inspectedPlanet, setInspectedPlanet] = useState(null); // null or 'sun' | 'mercury' | ... | 'neptune'
   const [intelModalOpen, setIntelModalOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState(() => {
+    if (typeof window === 'undefined') return 'night';
+    try {
+      return window.localStorage.getItem('portfolio-theme') === 'day' ? 'day' : 'night';
+    } catch {
+      return 'night';
+    }
+  });
+  const isDay = themeMode === 'day';
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeMode;
+    try {
+      window.localStorage.setItem('portfolio-theme', themeMode);
+    } catch {
+      // ignore storage errors
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', themeMode === 'day' ? '#FFF6F8' : '#4A0F24');
+  }, [themeMode]);
+
+  const toggleThemeMode = useCallback(() => {
+    setThemeMode((prev) => (prev === 'day' ? 'night' : 'day'));
+  }, []);
 
   // Mutable high-frequency refs (ZERO React re-renders during scroll or animation!)
   const scrollStateRef = useRef({ target: 0, current: 0, velocity: 0 });
@@ -426,10 +487,11 @@ export default function App() {
           LAYER 1 (z-0): FIXED FULL-VIEWPORT 3D REALISTIC SOLAR SYSTEM STAGE
          ==================================================================== */}
       <div
-        className="fixed inset-0 z-0 pointer-events-none"
+        className="fixed inset-0 z-0 pointer-events-none transition-colors duration-500"
         style={{
-          background:
-            'radial-gradient(135% 82% at 52% 108%, rgba(42, 22, 62, 0.78) 0%, rgba(13, 8, 24, 0.94) 54%, #07050E 100%)',
+          background: isDay
+            ? 'radial-gradient(135% 85% at 62% 18%, #FFF9FA 0%, #FFEAEE 48%, #F6CBD4 100%)'
+            : 'radial-gradient(135% 82% at 52% 108%, rgba(74, 15, 36, 0.92) 0%, rgba(48, 0, 18, 0.94) 50%, #130004 100%)',
         }}
       >
         <Canvas
@@ -461,6 +523,7 @@ export default function App() {
               focusZoomRef={focusZoomRef}
               focusLightRef={focusLightRef}
               autoSpinRef={autoSpinRef}
+              themeMode={themeMode}
             />
           </Suspense>
         </Canvas>
@@ -476,14 +539,26 @@ export default function App() {
         aria-hidden="true"
       >
         <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-candy-gold/55 animate-ping" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-candy-gold shadow-[0_0_8px_#FFD24C]" />
+          <span className="absolute inline-flex h-full w-full rounded-full bg-blush/55 animate-ping" />
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-blush shadow-[0_0_8px_#F6CBD4]" />
         </span>
-        <span className="h-[1px] w-7 bg-gradient-to-r from-candy-gold/80 to-candy-gold/15" />
-        <div className="px-2.5 py-1 bg-[#07050E]/90 border border-candy-gold/35 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.72)]">
+        <span
+          className={`h-[1px] w-7 bg-gradient-to-r ${
+            isDay ? 'from-[#4A0F24]/70 to-[#4A0F24]/15' : 'from-blush/80 to-blush/15'
+          }`}
+        />
+        <div
+          className={`px-2.5 py-1 border backdrop-blur-md ${
+            isDay
+              ? 'bg-[#FFF6F8]/90 border-[#4A0F24]/25 shadow-[0_8px_24px_rgba(74,15,36,0.14)]'
+              : 'bg-[#130004]/90 border-blush/35 shadow-[0_8px_24px_rgba(0,0,0,0.72)]'
+          }`}
+        >
           <div
             ref={pinTitleRef}
-            className="font-mono text-[10px] font-semibold tracking-[0.18em] text-candy-goldLight uppercase whitespace-nowrap"
+            className={`font-mono text-[10px] font-semibold tracking-[0.18em] uppercase whitespace-nowrap ${
+              isDay ? 'text-[#4A0F24]' : 'text-blush-light'
+            }`}
           >
             SOLAR SYSTEM · 8 PLANETS
           </div>
@@ -503,11 +578,25 @@ export default function App() {
         style={{ opacity: 0 }}
         aria-hidden="true"
       >
-        <span className="w-2 h-2 rounded-full bg-candy-gold shadow-[0_0_10px_#FFD24C]" />
-        <div className="px-2.5 py-1.5 rounded bg-[#0A0614]/92 border border-candy-gold/55 backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.78)]">
+        <span
+          className={`w-2 h-2 rounded-full ${
+            isDay
+              ? 'bg-[#8F2D49] shadow-[0_0_8px_rgba(143,45,73,0.45)]'
+              : 'bg-blush shadow-[0_0_10px_#F6CBD4]'
+          }`}
+        />
+        <div
+          className={`px-2.5 py-1.5 rounded border backdrop-blur-md ${
+            isDay
+              ? 'bg-[#FFF6F8]/90 border-[#4A0F24]/30 shadow-[0_10px_28px_rgba(74,15,36,0.14)]'
+              : 'bg-[#1D0008]/90 border-blush/55 shadow-[0_10px_28px_rgba(0,0,0,0.78)]'
+          }`}
+        >
           <div
             ref={hoverTitleRef}
-            className="font-mono text-[10px] font-bold tracking-[0.18em] text-candy-goldLight uppercase whitespace-nowrap"
+            className={`font-mono text-[10px] font-bold tracking-[0.18em] uppercase whitespace-nowrap ${
+              isDay ? 'text-[#4A0F24]' : 'text-blush-light'
+            }`}
           >
             EARTH · 1.00 AU
           </div>
@@ -571,14 +660,26 @@ export default function App() {
               }}
             />
 
-            <p className="mt-5 font-mono text-xs sm:text-sm tracking-[0.24em] uppercase text-candy-goldLight/95 drop-shadow-[0_2px_12px_rgba(7,5,14,0.95)]">
+            <p
+              className={`mt-5 font-mono text-xs sm:text-sm tracking-[0.24em] uppercase ${
+                isDay
+                  ? 'text-[#4A0F24] font-semibold'
+                  : 'text-blush-light/95 drop-shadow-[0_2px_12px_rgba(19,0,4,0.95)]'
+              }`}
+            >
               LOGISTICS &amp; OPERATIONS
             </p>
 
             {/* Interactive Solar System Cue + Direct Planet Surface Focus Selector */}
             <div className="mt-6 w-full max-w-[440px] pointer-events-auto">
               <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-text-muted mb-2.5 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-candy-gold shadow-[0_0_8px_#FFD24C]" />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isDay
+                      ? 'bg-[#8F2D49]'
+                      : 'bg-blush shadow-[0_0_8px_#F6CBD4]'
+                  }`}
+                />
                 <span>Click Any Planet to Focus · Drag to Orbit</span>
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -589,13 +690,17 @@ export default function App() {
                       key={id}
                       type="button"
                       onClick={() => handleSelectPlanet(id)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-white/15 bg-[#0D0818]/78 hover:border-candy-gold hover:bg-candy-gold/15 backdrop-blur-md font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase text-text-main/90 hover:text-candy-goldLight transition-all"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border backdrop-blur-md font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase transition-all ${
+                        isDay
+                          ? 'border-[#4A0F24]/20 bg-white/80 hover:border-[#4A0F24] hover:bg-[#FFEAEE] text-[#4A0F24]'
+                          : 'border-white/15 bg-[#1D0008]/80 hover:border-blush hover:bg-blush/15 text-text-main/90 hover:text-blush-light'
+                      }`}
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{
                           backgroundColor: p.accent,
-                          boxShadow: `0 0 6px ${p.accent}`,
+                          boxShadow: isDay ? 'none' : `0 0 6px ${p.accent}`,
                         }}
                       />
                       <span>{p.shortName}</span>
@@ -608,7 +713,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => scrollToStation(1)}
-              className="pointer-events-auto mt-6 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-candy-gold hover:text-white transition-colors"
+              className={`pointer-events-auto mt-6 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase transition-colors ${
+                isDay
+                  ? 'text-[#4A0F24] hover:text-[#8F2D49] font-semibold'
+                  : 'text-blush hover:text-white'
+              }`}
             >
               <span>Scroll to Explore</span>
               <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
@@ -628,23 +737,49 @@ export default function App() {
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <div className="my-auto w-full max-w-[548px]">
-            <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-sky mb-1.5">
+            <p
+              className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
+                isDay ? 'text-[#8F2D49]' : 'text-blush'
+              }`}
+            >
               02 · EARTH · ORIGIN &amp; IDENTITY
             </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-3">
+            <p
+              className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
+                isDay ? 'text-[#4A0F24]' : 'text-blush'
+              }`}
+            >
               SELF-TAUGHT INVENTORY &amp; AI LEADER
             </p>
 
-            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-5 sm:whitespace-nowrap">
-              About <span className="text-candy-gold-gradient font-semibold">Me.</span>
+            <h2
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-5 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
+              }`}
+            >
+              About <span className="text-blush-gradient font-semibold">Me.</span>
             </h2>
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 mb-5">
-              {/* Compact Profile Portrait with Candy Golden Orbital Ring */}
+              {/* Compact Profile Portrait with Blush/Wine Orbital Ring */}
               <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
-                <div className="absolute -inset-2 rounded-full border border-dashed border-candy-gold/45 animate-spin-slow pointer-events-none" />
-                <div className="absolute -inset-1 rounded-xl border border-candy-sky/50 shadow-[0_0_24px_rgba(87,184,255,0.3)] pointer-events-none" />
-                <div className="w-full h-full rounded-xl overflow-hidden border border-candy-gold/45 bg-canvas relative z-10">
+                <div
+                  className={`absolute -inset-2 rounded-full border border-dashed animate-spin-slow pointer-events-none ${
+                    isDay ? 'border-[#4A0F24]/45' : 'border-blush/45'
+                  }`}
+                />
+                <div
+                  className={`absolute -inset-1 rounded-xl border pointer-events-none ${
+                    isDay
+                      ? 'border-[#4A0F24]/30 shadow-[0_0_24px_rgba(74,15,36,0.16)]'
+                      : 'border-blush/50 shadow-[0_0_24px_rgba(246,203,212,0.3)]'
+                  }`}
+                />
+                <div
+                  className={`w-full h-full rounded-xl overflow-hidden border bg-canvas relative z-10 ${
+                    isDay ? 'border-[#4A0F24]/30' : 'border-blush/45'
+                  }`}
+                >
                   <img
                     src="/legacy/profile.jpg"
                     alt="Anas Latheef"
@@ -664,7 +799,11 @@ export default function App() {
                 (pill) => (
                   <span
                     key={pill}
-                    className="px-3 py-2 border border-candy-sky/30 bg-[#0D0818]/78 font-mono text-[10px] tracking-[0.14em] text-candy-goldLight/95 uppercase text-left"
+                    className={`px-3 py-2 border font-mono text-[10px] tracking-[0.14em] uppercase text-left ${
+                      isDay
+                        ? 'border-[#4A0F24]/20 bg-white/80 text-[#4A0F24] font-medium'
+                        : 'border-blush/30 bg-[#4A0F24]/60 text-blush-light/95'
+                    }`}
                   >
                     {pill}
                   </span>
@@ -694,18 +833,30 @@ export default function App() {
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <div className="my-auto w-full max-w-[548px]">
-            <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-gold mb-1.5">
+            <p
+              className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
+                isDay ? 'text-[#8F2D49]' : 'text-blush'
+              }`}
+            >
               03 · SATURN · CORE CAPABILITIES
             </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-tangerine mb-3">
+            <p
+              className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
+                isDay ? 'text-[#4A0F24]' : 'text-rose'
+              }`}
+            >
               MULTI-RING TECHNICAL ARSENAL
             </p>
 
-            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-4 sm:whitespace-nowrap">
-              Skills &amp; <span className="text-candy-gold-gradient font-semibold">Stack.</span>
+            <h2
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-4 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
+              }`}
+            >
+              Skills &amp; <span className="text-blush-gradient font-semibold">Stack.</span>
             </h2>
 
-            {/* Full-Width Aligned 5-Tab Candy Selector Strip */}
+            {/* Full-Width Aligned 5-Tab Selector Strip */}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-3.5">
               {SKILLS_LIST.map((sk, idx) => {
                 const Icon = sk.icon;
@@ -716,10 +867,32 @@ export default function App() {
                     type="button"
                     onClick={() => setSelectedSkill(idx)}
                     style={{
-                      borderColor: isSel ? sk.accent : 'rgba(255,255,255,0.14)',
-                      color: isSel ? '#07050E' : '#FFF9F2',
-                      backgroundColor: isSel ? sk.accent : 'rgba(15, 10, 26, 0.78)',
-                      boxShadow: isSel ? `0 0 18px ${sk.glow}` : 'none',
+                      borderColor: isDay
+                        ? isSel
+                          ? '#4A0F24'
+                          : 'rgba(74, 15, 36, 0.22)'
+                        : isSel
+                          ? sk.accent
+                          : 'rgba(255,255,255,0.14)',
+                      color: isDay
+                        ? isSel
+                          ? '#FFF1F4'
+                          : '#4A0F24'
+                        : isSel
+                          ? '#130004'
+                          : '#FFF1F4',
+                      backgroundColor: isDay
+                        ? isSel
+                          ? '#4A0F24'
+                          : 'rgba(255, 255, 255, 0.82)'
+                        : isSel
+                          ? sk.accent
+                          : 'rgba(29, 0, 8, 0.78)',
+                      boxShadow: isSel
+                        ? isDay
+                          ? '0 6px 18px rgba(74, 15, 36, 0.18)'
+                          : `0 0 18px ${sk.glow}`
+                        : 'none',
                     }}
                     className="inline-flex items-center justify-center gap-1.5 px-2 py-2 border font-mono text-[10px] font-semibold tracking-[0.1em] uppercase transition-all"
                   >
@@ -736,19 +909,35 @@ export default function App() {
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     className="p-2 rounded-lg border shrink-0"
-                    style={{
-                      borderColor: `${activeSkill.accent}66`,
-                      backgroundColor: `${activeSkill.accent}1A`,
-                      color: activeSkill.accent,
-                    }}
+                    style={
+                      isDay
+                        ? {
+                            borderColor: 'rgba(74, 15, 36, 0.25)',
+                            backgroundColor: '#FFEAEE',
+                            color: '#4A0F24',
+                          }
+                        : {
+                            borderColor: `${activeSkill.accent}66`,
+                            backgroundColor: `${activeSkill.accent}1A`,
+                            color: activeSkill.accent,
+                          }
+                    }
                   >
                     <activeSkill.icon className="w-5 h-5" />
                   </span>
-                  <h3 className="text-base sm:text-xl font-display font-bold text-white truncate">
+                  <h3
+                    className={`text-base sm:text-xl font-display font-bold truncate ${
+                      isDay ? 'text-[#4A0F24]' : 'text-white'
+                    }`}
+                  >
                     {activeSkill.title}
                   </h3>
                 </div>
-                <span className="font-mono text-[10px] text-candy-gold/80 tracking-[0.16em] shrink-0 tabular-nums">
+                <span
+                  className={`font-mono text-[10px] tracking-[0.16em] shrink-0 tabular-nums ${
+                    isDay ? 'text-[#6E3B49]' : 'text-blush/80'
+                  }`}
+                >
                   0{selectedSkill + 1} / 0{SKILLS_LIST.length}
                 </span>
               </div>
@@ -759,11 +948,21 @@ export default function App() {
                 {activeSkill.tags.map((tag) => (
                   <span
                     key={tag}
-                    style={{
-                      borderColor: `${activeSkill.accent}55`,
-                      color: activeSkill.accent,
-                    }}
-                    className="px-2.5 py-0.5 rounded-full border bg-black/35 font-mono text-[10px] font-semibold tracking-wider uppercase"
+                    style={
+                      isDay
+                        ? {
+                            borderColor: 'rgba(74, 15, 36, 0.25)',
+                            color: '#4A0F24',
+                            backgroundColor: '#FFEAEE',
+                          }
+                        : {
+                            borderColor: `${activeSkill.accent}55`,
+                            color: activeSkill.accent,
+                          }
+                    }
+                    className={`px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold tracking-wider uppercase ${
+                      isDay ? '' : 'bg-black/35'
+                    }`}
                   >
                     {tag}
                   </span>
@@ -782,16 +981,31 @@ export default function App() {
                     idx < 3 ? 'sm:col-span-2' : 'sm:col-span-3'
                   } ${idx === 4 ? 'col-span-2 sm:col-span-3' : ''} ${
                     selectedSkill === idx
-                      ? 'border-candy-gold/75 bg-candy-gold/12'
-                      : 'border-white/12 bg-[#0D0818]/72 hover:border-candy-gold/40'
+                      ? isDay
+                        ? 'border-[#4A0F24] bg-white/95 shadow-[0_4px_14px_rgba(74,15,36,0.12)]'
+                        : 'border-blush/75 bg-[#4A0F24]/90'
+                      : isDay
+                        ? 'border-[#4A0F24]/15 bg-white/65 hover:border-[#4A0F24]/45'
+                        : 'border-white/15 bg-[#4A0F24]/45 hover:border-blush/40'
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: sk.accent, boxShadow: `0 0 8px ${sk.accent}` }}
+                      style={{
+                        backgroundColor: isDay
+                          ? selectedSkill === idx
+                            ? '#4A0F24'
+                            : '#8F2D49'
+                          : sk.accent,
+                        boxShadow: isDay ? 'none' : `0 0 8px ${sk.accent}`,
+                      }}
                     />
-                    <span className="font-mono text-[10px] text-white/95 uppercase tracking-wider truncate">
+                    <span
+                      className={`font-mono text-[10px] uppercase tracking-wider truncate ${
+                        isDay ? 'text-[#4A0F24]' : 'text-white/95'
+                      }`}
+                    >
                       {sk.title}
                     </span>
                   </div>
@@ -813,18 +1027,34 @@ export default function App() {
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <div className="my-auto w-full max-w-[548px]">
-            <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-strawberry mb-1.5">
+            <p
+              className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
+                isDay ? 'text-[#8F2D49]' : 'text-rose'
+              }`}
+            >
               04 · MARS · SYSTEMS DEPLOYED
             </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-3">
+            <p
+              className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
+                isDay ? 'text-[#4A0F24]' : 'text-blush'
+              }`}
+            >
               PRODUCTION LOGISTICS &amp; AI PLATFORMS
             </p>
 
-            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-5 sm:whitespace-nowrap">
-              Systems <span className="text-candy-gold-gradient font-semibold">Deployed.</span>
+            <h2
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-5 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
+              }`}
+            >
+              Systems <span className="text-blush-gradient font-semibold">Deployed.</span>
             </h2>
 
-            <ProjectsCarousel3D projects={PROJECTS_LIST} active={activeIndex === 3} />
+            <ProjectsCarousel3D
+              projects={PROJECTS_LIST}
+              active={activeIndex === 3}
+              themeMode={themeMode}
+            />
           </div>
         </section>
 
@@ -842,6 +1072,7 @@ export default function App() {
           <GlobalIntelSection
             active={activeIndex === 4}
             onModalToggle={setIntelModalOpen}
+            themeMode={themeMode}
           />
         </section>
 
@@ -858,23 +1089,35 @@ export default function App() {
         >
           {/* Top-Left Arrival Split-Flap Board anchored cleanly on xl+ with zero overlap */}
           <div className="hidden xl:block absolute top-[116px] left-[5vw] z-10">
-            <ArrivalMissionBoard />
+            <ArrivalMissionBoard themeMode={themeMode} />
           </div>
 
           {/* Vertically Centered Right Contact CTA Block (identical column alignment to Saturn & Jupiter) */}
           <div className="my-auto w-full max-w-[548px]">
-            <p className="font-mono text-[10px] tracking-[0.22em] uppercase text-candy-grape mb-1.5">
+            <p
+              className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
+                isDay ? 'text-[#8F2D49]' : 'text-rose'
+              }`}
+            >
               06 · NEPTUNE · FINAL ORBIT · CONTACT
             </p>
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-candy-gold mb-3">
+            <p
+              className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
+                isDay ? 'text-[#4A0F24]' : 'text-blush'
+              }`}
+            >
               READY FOR MISSION DEPLOYMENT
             </p>
 
-            <h2 className="text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] text-white mb-4 sm:whitespace-nowrap">
-              Initiate <span className="text-candy-gold-gradient font-semibold">Contact.</span>
+            <h2
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-4 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
+              }`}
+            >
+              Initiate <span className="text-blush-gradient font-semibold">Contact.</span>
             </h2>
 
-            <p className="text-sm sm:text-[15px] text-text-main/88 font-light leading-relaxed max-w-[490px] mb-6">
+            <p className="text-sm sm:text-[15px] text-text-main/90 font-light leading-relaxed max-w-[490px] mb-6">
               Ready to synthesize logistics and artificial intelligence for your operations? Transmit a message directly to my terminal.
             </p>
 
@@ -888,7 +1131,7 @@ export default function App() {
                     '_blank'
                   )
                 }
-                className="h-11 px-5 py-0 border border-transparent shadow-[0_0_32px_rgba(255,210,76,0.4)]"
+                className="h-11 px-5 py-0 border border-transparent shadow-[0_0_32px_rgba(45,201,42,0.42)]"
               >
                 <Mail className="w-4 h-4 mr-2" />
                 Transmit Message
@@ -898,13 +1141,21 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToStation(0)}
-                className="inline-flex items-center justify-center gap-1.5 h-11 px-5 border border-white/25 hover:border-candy-gold bg-[#0D0818]/72 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-text-main hover:text-candy-goldLight transition-colors"
+                className={`inline-flex items-center justify-center gap-1.5 h-11 px-5 border font-mono text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
+                  isDay
+                    ? 'border-[#4A0F24]/25 hover:border-[#4A0F24] bg-white/80 text-[#4A0F24] hover:bg-[#FFEAEE]'
+                    : 'border-white/25 hover:border-blush bg-[#1D0008]/75 text-text-main hover:text-blush-light'
+                }`}
               >
                 Return to Sol <ArrowUp className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/12">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-4 pt-4 border-t ${
+                isDay ? 'border-[#4A0F24]/15' : 'border-white/12'
+              }`}
+            >
               <div className="flex items-center gap-5">
                 <a
                   href="https://github.com/anaslatheef369-coder"
@@ -945,6 +1196,7 @@ export default function App() {
           focusZoomRef={focusZoomRef}
           focusLightRef={focusLightRef}
           autoSpinRef={autoSpinRef}
+          themeMode={themeMode}
         />
       )}
 
@@ -957,21 +1209,25 @@ export default function App() {
           inspectedPlanet ? 'opacity-0' : 'opacity-100'
         }`}
       >
-        {/* Right Minimal Planet Status + Penguin/Antarctic Companion Switcher */}
+        {/* Right Minimal Planet Status + Day/Night Background Toggle + Penguin/Antarctic Companion Switcher */}
         <div
           className={`${
             inspectedPlanet ? 'pointer-events-none' : 'pointer-events-auto'
-          } flex items-center rounded-full border border-candy-gold/25 bg-[#0D0818]/86 backdrop-blur-md divide-x divide-candy-gold/20 text-[10px] font-mono tracking-[0.16em] uppercase shadow-[0_6px_24px_rgba(0,0,0,0.45)]`}
+          } flex items-center rounded-full border backdrop-blur-md divide-x text-[10px] font-mono tracking-[0.16em] uppercase transition-colors ${
+            isDay
+              ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/85 divide-[#4A0F24]/15 shadow-[0_6px_24px_rgba(74,15,36,0.12)]'
+              : 'border-blush/25 bg-[#1D0008]/85 divide-blush/20 shadow-[0_6px_24px_rgba(0,0,0,0.45)]'
+          }`}
         >
           <div className="flex items-center gap-2 px-3 py-1.5">
             <span
               className="w-1.5 h-1.5 rounded-full"
               style={{
-                backgroundColor: PLANET_SECTORS[activeIndex].color,
-                boxShadow: `0 0 8px ${PLANET_SECTORS[activeIndex].color}`,
+                backgroundColor: isDay ? '#8F2D49' : PLANET_SECTORS[activeIndex].color,
+                boxShadow: isDay ? 'none' : `0 0 8px ${PLANET_SECTORS[activeIndex].color}`,
               }}
             />
-            <span className="hidden md:inline text-candy-goldLight">
+            <span className={`hidden md:inline ${isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush-light'}`}>
               {PLANET_SECTORS[activeIndex].shortLabel}
             </span>
             <span ref={telemetryRef} className={activeIndex === 0 ? 'hidden' : 'text-text-muted'}>
@@ -981,12 +1237,40 @@ export default function App() {
 
           <button
             type="button"
+            onClick={toggleThemeMode}
+            aria-label={isDay ? 'Switch to night background view' : 'Switch to day background view'}
+            title={isDay ? 'Switch to Night view' : 'Switch to Day view'}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 transition-colors whitespace-nowrap font-semibold ${
+              isDay
+                ? 'text-[#4A0F24] hover:text-[#8F2D49]'
+                : 'text-blush hover:text-white'
+            }`}
+          >
+            {isDay ? (
+              <>
+                <Sun className="w-3 h-3" />
+                <span>DAY</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3 h-3" />
+                <span>NIGHT</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={cycleCompanion}
             title="Switch cursor companion (Penguin / Antarctic / Ghost / Off)"
             className={`px-3 py-1.5 transition-colors whitespace-nowrap ${
               companionMode === 'antarctic'
-                ? 'text-candy-mint hover:text-white'
-                : 'text-candy-gold hover:text-white'
+                ? isDay
+                  ? 'text-[#0E6A73] hover:text-[#4A0F24]'
+                  : 'text-[#58FFF5] hover:text-white'
+                : isDay
+                  ? 'text-[#4A0F24] hover:text-[#8F2D49]'
+                  : 'text-blush hover:text-white'
             }`}
           >
             {companionMode === 'penguin'
@@ -1011,10 +1295,22 @@ export default function App() {
       >
         {/* Sectors Dropdown */}
         <details ref={detailsRef} className="relative shrink-0">
-          <summary className="list-none cursor-pointer px-3 py-1.5 border border-candy-gold/55 bg-[#0D0818]/88 backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] text-candy-goldLight hover:border-candy-gold hover:text-white uppercase select-none transition-colors">
+          <summary
+            className={`list-none cursor-pointer px-3 py-1.5 border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase select-none transition-colors ${
+              isDay
+                ? 'border-[#4A0F24]/30 bg-[#FFF6F8]/90 text-[#4A0F24] hover:border-[#4A0F24] hover:bg-[#FFEAEE]'
+                : 'border-blush/55 bg-[#1D0008]/90 text-blush-light hover:border-blush hover:text-white'
+            }`}
+          >
             SECTORS ▾
           </summary>
-          <div className="absolute right-0 mt-1.5 w-60 border border-candy-gold/30 bg-[#0E091A]/96 backdrop-blur-xl py-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.78)]">
+          <div
+            className={`absolute right-0 mt-1.5 w-60 border backdrop-blur-xl py-1.5 ${
+              isDay
+                ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/95 shadow-[0_16px_44px_rgba(74,15,36,0.16)]'
+                : 'border-blush/30 bg-[#4A0F24]/95 shadow-[0_16px_44px_rgba(0,0,0,0.78)]'
+            }`}
+          >
             {PLANET_SECTORS.map((s, idx) => (
               <button
                 key={s.id}
@@ -1022,14 +1318,21 @@ export default function App() {
                 onClick={() => scrollToStation(idx)}
                 className={`w-full px-3.5 py-2 flex items-center justify-between gap-4 text-left font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
                   activeIndex === idx
-                    ? 'bg-candy-gold/15 text-candy-goldLight font-semibold'
-                    : 'text-text-muted hover:bg-white/5 hover:text-white'
+                    ? isDay
+                      ? 'bg-[#FFEAEE] text-[#4A0F24] font-semibold'
+                      : 'bg-blush/15 text-blush-light font-semibold'
+                    : isDay
+                      ? 'text-[#6E3B49] hover:bg-[#FFEAEE]/60 hover:text-[#4A0F24]'
+                      : 'text-text-muted hover:bg-white/5 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-2 whitespace-nowrap">
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: s.color, boxShadow: `0 0 8px ${s.color}` }}
+                    style={{
+                      backgroundColor: isDay ? '#8F2D49' : s.color,
+                      boxShadow: isDay ? 'none' : `0 0 8px ${s.color}`,
+                    }}
                   />
                   {s.number} · {s.label}
                 </span>
@@ -1042,7 +1345,11 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(3)}
-          className="shrink-0 px-3 py-1.5 border border-white/18 bg-[#0D0818]/85 backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] text-text-main hover:border-candy-strawberry hover:text-candy-strawberry uppercase transition-colors"
+          className={`shrink-0 px-3 py-1.5 border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors ${
+            isDay
+              ? 'border-[#4A0F24]/25 bg-white/85 text-[#4A0F24] hover:border-[#8F2D49] hover:text-[#8F2D49]'
+              : 'border-white/18 bg-[#1D0008]/85 text-text-main hover:border-rose hover:text-rose'
+          }`}
         >
           PROJECTS
         </button>
@@ -1050,7 +1357,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(5)}
-          className="shrink-0 px-3.5 py-1.5 bg-candy-gold hover:bg-[#FFF9F2] font-mono text-[10px] font-bold tracking-[0.16em] text-[#07050E] uppercase transition-colors shadow-[0_0_20px_rgba(255,210,76,0.38)]"
+          className="shrink-0 px-3.5 py-1.5 bg-kelly hover:bg-kelly-light font-mono text-[10px] font-bold tracking-[0.16em] text-[#4A0F24] uppercase transition-colors shadow-[0_0_20px_rgba(45,201,42,0.38)]"
         >
           CONTACT ↗
         </button>
@@ -1064,6 +1371,7 @@ export default function App() {
         progressFillRef={progressFillRef}
         onSelectStation={scrollToStation}
         hidden={Boolean(inspectedPlanet)}
+        themeMode={themeMode}
       />
 
       {/* ====================================================================

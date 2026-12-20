@@ -225,7 +225,7 @@ export const AtomicNameReveal = ({
         style={{
           opacity: 0,
           clipPath: 'inset(-8% 100% -8% -8%)',
-          filter: 'drop-shadow(0 3px 12px rgba(3,5,14,0.92))',
+          filter: 'var(--hero-title-shadow)',
         }}
       >
         <span ref={line1Ref} className="block">ANAS</span>
