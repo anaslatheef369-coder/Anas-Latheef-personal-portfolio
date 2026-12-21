@@ -1963,13 +1963,7 @@ const UniverseCameraRig = ({
     if (pinElementRef?.current) {
       const nearestIdx = Math.round(scaled);
       const distFromStation = Math.abs(scaled - nearestIdx);
-      const viewportW = typeof window !== 'undefined' ? window.innerWidth : state.size.width;
-      const hideNeptunePinForBoard = nearestIdx === 5 && viewportW >= 1280;
-      const allowPin =
-        !inspectedPlanet &&
-        state.size.width >= 1024 &&
-        nearestIdx !== 0 &&
-        !hideNeptunePinForBoard;
+      const allowPin = !inspectedPlanet && state.size.width >= 1024 && nearestIdx !== 0;
       const pinOpacity = allowPin ? Math.max(0, 1 - distFromStation * 3.2) : 0;
       const st = UNIVERSE_STATIONS[nearestIdx];
 
@@ -1985,7 +1979,7 @@ const UniverseCameraRig = ({
         const planetOnRight = nearestIdx === 1 || nearestIdx === 3;
         const minX = planetOnRight ? w * 0.55 : Math.max(40, w * 0.05);
         const maxX = planetOnRight ? w - 252 : Math.max(minX + 10, w * 0.44 - 244);
-        const minY = nearestIdx === 5 && w >= 1280 ? Math.max(255, h * 0.34) : 124;
+        const minY = 124;
         const maxY = h - 135;
 
         const sx = Math.max(minX, Math.min(maxX, rawX));

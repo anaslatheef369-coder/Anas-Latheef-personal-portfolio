@@ -117,114 +117,6 @@ const PROJECTS_LIST = [
 ];
 
 // ============================================================================
-// EIGHTYTHREE-STYLE SPLIT-FLAP MISSION BOARD (HERO DEPARTURE + CONTACT ARRIVAL)
-// ============================================================================
-const SplitFlapText = ({ text }) => (
-  <span className="inline-flex flex-wrap gap-[2px]">
-    {text.split('').map((ch, idx) =>
-      ch === ' ' ? (
-        <span key={idx} className="w-1.5" />
-      ) : (
-        <span
-          key={idx}
-          className="split-flap-cell inline-flex items-center justify-center min-w-[15px] h-[20px] px-[2px] text-[11px] font-mono font-semibold text-blush-light rounded-[2px]"
-        >
-          {ch}
-        </span>
-      )
-    )}
-  </span>
-);
-
-const useLiveClock = () => {
-  const [timeStr, setTimeStr] = useState(() => new Date().toTimeString().slice(0, 8));
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setTimeStr(new Date().toTimeString().slice(0, 8));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  return timeStr;
-};
-
-const ArrivalMissionBoard = ({ themeMode = 'night' }) => {
-  const clock = useLiveClock();
-  const isDay = themeMode === 'day';
-  return (
-    <div
-      className={`hidden xl:block pointer-events-auto w-full max-w-[376px] rounded-md border p-4 backdrop-blur-md transition-colors duration-300 ${
-        isDay
-          ? 'border-[#4A0F24]/25 bg-gradient-to-b from-white/90 to-[#FFEAEE]/95 shadow-[0_18px_44px_rgba(74,15,36,0.14)]'
-          : 'border-blush/40 bg-gradient-to-b from-[#4A0F24]/90 to-[#1D0008]/95 shadow-[0_18px_50px_rgba(0,0,0,0.8)]'
-      }`}
-    >
-      <div
-        className={`flex items-center justify-between border-b pb-2.5 mb-3 ${
-          isDay ? 'border-[#4A0F24]/15' : 'border-blush/20'
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <span
-            className={`text-[10px] font-mono tracking-[0.2em] uppercase ${
-              isDay ? 'text-[#8F2D49]' : 'text-rose'
-            }`}
-          >
-            NEPTUNE ORBIT
-          </span>
-          <span
-            className={`px-1.5 py-0.5 border text-[9px] font-mono tracking-[0.16em] ${
-              isDay
-                ? 'border-[#4A0F24]/25 text-[#4A0F24] bg-[#FFEAEE]'
-                : 'border-blush/35 text-blush-light'
-            }`}
-          >
-            SECTOR 06
-          </span>
-        </div>
-        <span
-          className={`font-mono text-sm font-semibold tracking-[0.15em] tabular-nums ${
-            isDay ? 'text-[#4A0F24]' : 'text-blush'
-          }`}
-        >
-          {clock}
-        </span>
-      </div>
-
-      <div
-        className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 items-center text-[10px] font-mono uppercase tracking-[0.14em] mb-3 ${
-          isDay ? 'text-[#6E3B49]' : 'text-text-muted'
-        }`}
-      >
-        <span>DESTINATION</span>
-        <div>
-          <SplitFlapText text="YOUR OPERATIONS" />
-        </div>
-        <span>MISSION</span>
-        <span className={isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush-light/90'}>
-          LOGISTICS · INVENTORY · AI
-        </span>
-      </div>
-
-      <div
-        className={`flex items-center justify-between pt-2.5 border-t text-[10px] font-mono uppercase tracking-[0.16em] ${
-          isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
-        }`}
-      >
-        <span
-          className={`inline-flex items-center gap-1.5 ${
-            isDay ? 'text-[#125E10] font-semibold' : 'text-kelly'
-          }`}
-        >
-          <span className="w-2 h-2 rounded-full bg-kelly shadow-[0_0_8px_#2DC92A]" />
-          ARRIVED · 30.07 AU
-        </span>
-        <span className={isDay ? 'text-[#4A0F24]/85' : 'text-blush/85'}>SIGNAL LOCKED</span>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
 // MAIN APP — EIGHTYTHREE-DESIGN.DE FIXED STAGE + VIRTUAL SPACER ARCHITECTURE
 // ============================================================================
 export default function App() {
@@ -1087,7 +979,7 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            STATION 06: NEPTUNE — CONTACT FINALE (BOOKEND BOARD LEFT + CTA RIGHT)
+            STATION 06: NEPTUNE — CONTACT FINALE (NEPTUNE LEFT + CTA RIGHT)
            ------------------------------------------------------------------ */}
         <section
           ref={(el) => {
@@ -1097,11 +989,6 @@ export default function App() {
           className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          {/* Top-Left Arrival Split-Flap Board anchored cleanly on xl+ with zero overlap */}
-          <div className="hidden xl:block absolute top-[116px] left-[5vw] z-10">
-            <ArrivalMissionBoard themeMode={themeMode} />
-          </div>
-
           {/* Vertically Centered Right Contact CTA Block (identical column alignment to Saturn & Jupiter) */}
           <div className="my-auto w-full max-w-[548px]">
             <p
