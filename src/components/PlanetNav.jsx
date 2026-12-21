@@ -94,12 +94,12 @@ export const PlanetNav = ({
   return (
     <nav
       aria-label="Planetary Orbital Progress Rail"
-      className={`fixed bottom-0 left-0 right-0 z-40 pointer-events-none select-none flex items-center transition-opacity duration-300 ${
-        isDay ? 'pb-3 pt-1' : 'h-[74px]'
-      } ${hidden ? 'opacity-0' : 'opacity-100'}`}
+      className={`fixed bottom-0 left-0 right-0 z-40 h-[74px] pointer-events-none select-none flex items-center transition-opacity duration-300 ${
+        hidden ? 'opacity-0' : 'opacity-100'
+      }`}
       style={{
         background: isDay
-          ? 'transparent'
+          ? 'linear-gradient(0deg, rgba(2, 3, 8, 0.82) 0%, rgba(2, 3, 8, 0.48) 62%, rgba(2, 3, 8, 0) 100%)'
           : 'linear-gradient(0deg, rgba(19, 0, 4, 0.95) 0%, rgba(19, 0, 4, 0.68) 62%, rgba(19, 0, 4, 0) 100%)',
       }}
     >
@@ -108,31 +108,25 @@ export const PlanetNav = ({
           hidden ? 'pointer-events-none' : 'pointer-events-auto'
         }`}
       >
-        {/* Inner padded track (floating frosted pill bar in Day view so real space extends edge-to-edge) */}
-        <div
-          className={
-            isDay
-              ? 'rounded-full bg-[#FFF6F8]/90 backdrop-blur-xl border border-[#F6CBD4]/75 shadow-[0_12px_32px_rgba(0,0,0,0.48)] pt-5 pb-9 px-9 sm:px-14'
-              : 'px-6 sm:px-9'
-          }
-        >
+        {/* Inner padded track so outer labels ("01 HOME", "06 NEPTUNE") sit dead-center beneath their dots */}
+        <div className="px-6 sm:px-9">
           {/* Track Base Line */}
           <div
             className={`relative h-[2px] w-full rounded-full ${
-              isDay ? 'bg-[#4A0F24]/15' : 'bg-white/12'
+              isDay ? 'bg-white/20' : 'bg-white/12'
             }`}
           >
-            {/* Full-width Blush/Wine progress gradient revealed via clip-path */}
+            {/* Full-width progress gradient revealed via clip-path */}
             <div
               ref={progressFillRef}
               className="absolute inset-0 rounded-full will-change-[clip-path]"
               style={{
                 clipPath: 'inset(0 100% 0 0)',
                 background: isDay
-                  ? 'linear-gradient(90deg, #F6CBD4 0%, #8F2D49 45%, #4A0F24 100%)'
+                  ? 'linear-gradient(90deg, #F6CBD4 0%, #FFEAEE 55%, #FFFFFF 100%)'
                   : 'linear-gradient(90deg, #6E3B49 0%, #EA89A2 45%, #F6CBD4 100%)',
                 boxShadow: isDay
-                  ? '0 0 10px rgba(74, 15, 36, 0.25)'
+                  ? '0 0 12px rgba(255, 255, 255, 0.55)'
                   : '0 0 12px rgba(246, 203, 212, 0.55)',
               }}
             />
@@ -142,7 +136,7 @@ export const PlanetNav = ({
               const pct = (idx / (total - 1)) * 100;
               const isActive = activeIndex === idx;
               const isPassed = idx <= activeIndex;
-              const nodeColor = isDay ? (isActive ? '#4A0F24' : '#8F2D49') : sector.color;
+              const nodeColor = isDay ? (isActive ? '#FFFFFF' : '#F6CBD4') : sector.color;
 
               return (
                 <button
@@ -164,15 +158,15 @@ export const PlanetNav = ({
                       background: isPassed
                         ? nodeColor
                         : isDay
-                          ? 'rgba(74, 15, 36, 0.25)'
+                          ? 'rgba(255, 255, 255, 0.30)'
                           : 'rgba(255, 241, 244, 0.22)',
                       boxShadow: isActive
                         ? isDay
-                          ? '0 0 0 4px rgba(74, 15, 36, 0.14), 0 0 12px rgba(74, 15, 36, 0.28)'
+                          ? '0 0 0 4px rgba(255, 255, 255, 0.22), 0 0 14px rgba(255, 255, 255, 0.72)'
                           : `0 0 0 4px rgba(246, 203, 212, 0.18), 0 0 16px ${sector.color}`
                         : isPassed
                           ? isDay
-                            ? '0 0 6px rgba(143, 45, 73, 0.28)'
+                            ? '0 0 8px rgba(246, 203, 212, 0.55)'
                             : `0 0 8px ${sector.color}`
                           : 'none',
                     }}
@@ -183,10 +177,10 @@ export const PlanetNav = ({
                     className={`absolute top-[33px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] tracking-[0.15em] uppercase transition-colors duration-300 ${
                       isActive
                         ? isDay
-                          ? 'text-[#4A0F24] font-semibold opacity-100'
+                          ? 'text-white font-semibold opacity-100'
                           : 'text-blush-light font-semibold opacity-100'
                         : isDay
-                          ? 'hidden md:block text-[#6E3B49]/80 group-hover:text-[#4A0F24] opacity-90'
+                          ? 'hidden md:block text-text-muted/85 group-hover:text-white opacity-90'
                           : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'
                     }`}
                   >

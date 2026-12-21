@@ -171,23 +171,21 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
 
   return (
     <>
-      <div
-        className={`my-auto w-full max-w-[548px] ${
-          isDay
-            ? 'rounded-2xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
-            : ''
-        }`}
-      >
+      <div className="my-auto w-full max-w-[548px]">
         <p
           className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
-            isDay ? 'text-[#8F2D49]' : 'text-rose'
+            isDay
+              ? 'text-blush drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
+              : 'text-rose'
           }`}
         >
           05 · JUPITER · GLOBAL INTELLIGENCE
         </p>
         <p
           className={`font-mono text-[11px] tracking-[0.15em] uppercase mb-3 ${
-            isDay ? 'text-[#4A0F24]' : 'text-blush'
+            isDay
+              ? 'text-blush-light drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
+              : 'text-blush'
           }`}
         >
           CURRENT AFFAIRS · SUPPLY CHAIN · BUSINESS &amp; OPERATIONS
@@ -196,8 +194,8 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
         {/* Heading + Live Status + Full Desk Trigger */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
           <h2
-            className={`text-[clamp(28px,3.8vw,52px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] whitespace-nowrap ${
-              isDay ? 'text-[#4A0F24]' : 'text-white'
+            className={`text-[clamp(28px,3.8vw,52px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] whitespace-nowrap text-white ${
+              isDay ? 'drop-shadow-[0_2px_12px_rgba(2,3,8,0.85)]' : ''
             }`}
           >
             Global <span className="text-blush-gradient font-semibold">Briefings.</span>
@@ -329,7 +327,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                       >
                         {item.catLabel}
                       </span>
-                      <span className="font-mono text-[9.5px] text-text-muted/85 whitespace-nowrap tabular-nums">
+                      <span
+                        className={`font-mono text-[9.5px] whitespace-nowrap tabular-nums ${
+                          isDay ? 'text-[#6E3B49]' : 'text-text-muted/85'
+                        }`}
+                      >
                         {formatRelativeTime(item.publishedAt)}
                       </span>
                     </div>
@@ -346,8 +348,8 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                   </div>
 
                   <div
-                    className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-mono text-text-muted ${
-                      isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
+                    className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-mono ${
+                      isDay ? 'border-[#4A0F24]/15 text-[#6E3B49]' : 'border-white/10 text-text-muted'
                     }`}
                   >
                     <span className="truncate uppercase tracking-[0.1em]">{item.source}</span>
@@ -412,7 +414,7 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                       {feedMode === 'live' ? 'LIVE GLOBAL WIRE' : 'CURATED INTELLIGENCE WIRE'}
                     </span>
                     {updatedAt && (
-                      <span className="text-text-muted">
+                      <span className={isDay ? 'text-[#6E3B49]' : 'text-text-muted'}>
                         · SYNCED {formatRelativeTime(updatedAt).toUpperCase()}
                       </span>
                     )}
@@ -423,7 +425,13 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                     }`}
                   >
                     Current Affairs, Supply Chain,{' '}
-                    <span className="text-blush-gradient font-semibold">
+                    <span
+                      className={
+                        isDay
+                          ? 'bg-gradient-to-r from-[#4A0F24] via-[#7A1F3D] to-[#B53D60] bg-clip-text text-transparent font-semibold'
+                          : 'text-blush-gradient font-semibold'
+                      }
+                    >
                       Business &amp; Operations.
                     </span>
                   </h2>
@@ -506,16 +514,20 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                 </div>
 
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search
+                    className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                      isDay ? 'text-[#6E3B49]' : 'text-text-muted'
+                    }`}
+                  />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter tariffs, freight, AI, ERP..."
-                    className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs font-mono placeholder:text-text-muted/60 outline-none transition-colors ${
+                    className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs font-mono outline-none transition-colors ${
                       isDay
-                        ? 'bg-white border-[#4A0F24]/25 focus:border-[#4A0F24] text-[#4A0F24]'
-                        : 'bg-[#1D0008] border-white/15 focus:border-blush text-white'
+                        ? 'bg-white border-[#4A0F24]/25 focus:border-[#4A0F24] text-[#4A0F24] placeholder:text-[#6E3B49]/70'
+                        : 'bg-[#1D0008] border-white/15 focus:border-blush text-white placeholder:text-text-muted/60'
                     }`}
                   />
                 </div>
@@ -524,7 +536,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
               {/* Scrollable Dispatches Grid */}
               <div className="p-5 sm:p-7 overflow-y-auto flex-1">
                 {deskItems.length === 0 ? (
-                  <div className="py-16 text-center font-mono text-xs uppercase tracking-[0.16em] text-text-muted">
+                  <div
+                    className={`py-16 text-center font-mono text-xs uppercase tracking-[0.16em] ${
+                      isDay ? 'text-[#6E3B49]' : 'text-text-muted'
+                    }`}
+                  >
                     No briefings match &ldquo;{searchQuery}&rdquo;.
                   </div>
                 ) : (
@@ -563,7 +579,11 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                                 >
                                   {item.catLabel}
                                 </span>
-                                <span className="font-mono text-[10px] text-text-muted tabular-nums">
+                                <span
+                                  className={`font-mono text-[10px] tabular-nums ${
+                                    isDay ? 'text-[#6E3B49]' : 'text-text-muted'
+                                  }`}
+                                >
                                   {formatRelativeTime(item.publishedAt)}
                                 </span>
                               </div>
@@ -577,15 +597,21 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                                 {item.title}
                               </h3>
                               {item.summary && (
-                                <p className="text-xs text-text-muted/90 leading-relaxed line-clamp-3">
+                                <p
+                                  className={`text-xs leading-relaxed line-clamp-3 ${
+                                    isDay ? 'text-[#592333]' : 'text-text-muted/90'
+                                  }`}
+                                >
                                   {item.summary}
                                 </p>
                               )}
                             </div>
 
                             <div
-                              className={`mt-3.5 pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-mono text-text-muted ${
-                                isDay ? 'border-[#4A0F24]/15' : 'border-white/10'
+                              className={`mt-3.5 pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-mono ${
+                                isDay
+                                  ? 'border-[#4A0F24]/15 text-[#6E3B49]'
+                                  : 'border-white/10 text-text-muted'
                               }`}
                             >
                               <span className="truncate uppercase tracking-[0.1em]">

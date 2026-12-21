@@ -126,7 +126,11 @@ export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night
               >
                 {current.title}
               </h3>
-              <p className="mt-1.5 text-xs sm:text-sm text-text-muted leading-relaxed">
+              <p
+                className={`mt-1.5 text-xs sm:text-sm leading-relaxed ${
+                  isDay ? 'text-[#6E3B49]' : 'text-text-muted'
+                }`}
+              >
                 {current.desc}
               </p>
             </div>
