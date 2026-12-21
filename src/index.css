@@ -25,7 +25,7 @@
   --border-accent: rgba(74, 15, 36, 0.22);
   --border-accent-hover: rgba(74, 15, 36, 0.45);
   --card-shadow: 0 12px 34px rgba(74, 15, 36, 0.12);
-  --hero-title-shadow: drop-shadow(0 4px 16px rgba(246, 203, 212, 0.72));
+  --hero-title-shadow: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.92));
 }
 
 @layer base {
@@ -294,17 +294,6 @@
   border-bottom-color: #4A0F24;
 }
 
-:root[data-theme="day"] .temrysh-lit-name {
-  background-color: #4A0F24;
-  background-image: radial-gradient(
-    circle 380px at var(--mx) var(--my),
-    #8F2D49 0%,
-    #7A1F3D 28%,
-    #4A0F24 62%,
-    #300012 100%
-  );
-}
-
 :root[data-theme="day"] .text-blush-gradient,
 :root[data-theme="day"] .text-solar-gradient,
 :root[data-theme="day"] .text-ember-gradient {
@@ -314,38 +303,18 @@
   background-clip: text;
 }
 
-:root[data-theme="day"] .scrim-left {
-  background:
-    linear-gradient(90deg, rgba(255, 246, 248, 0.94) 0%, rgba(255, 246, 248, 0.80) 44%, rgba(255, 246, 248, 0.14) 68%, rgba(255, 246, 248, 0) 80%),
-    linear-gradient(0deg, rgba(255, 246, 248, 0.82) 0%, rgba(255, 246, 248, 0) 42%);
-}
-
-:root[data-theme="day"] .scrim-right {
-  background:
-    linear-gradient(270deg, rgba(255, 246, 248, 0.94) 0%, rgba(255, 246, 248, 0.80) 44%, rgba(255, 246, 248, 0.14) 68%, rgba(255, 246, 248, 0) 80%),
-    linear-gradient(0deg, rgba(255, 246, 248, 0.82) 0%, rgba(255, 246, 248, 0) 42%);
-}
-
+/* Keep 100% of the Milky Way & outer space unobstructed in Day view */
+:root[data-theme="day"] .scrim-left,
+:root[data-theme="day"] .scrim-right,
 :root[data-theme="day"] .scrim-hero {
-  background:
-    linear-gradient(90deg, rgba(255, 246, 248, 0.82) 0%, rgba(255, 246, 248, 0.42) 38%, rgba(255, 246, 248, 0) 64%),
-    linear-gradient(0deg, rgba(255, 246, 248, 0.78) 0%, rgba(255, 246, 248, 0) 26%);
+  background: transparent;
 }
 
 @media (max-width: 767px) {
   :root[data-theme="day"] .scrim-left,
-  :root[data-theme="day"] .scrim-right {
-    background: linear-gradient(
-      180deg,
-      rgba(255, 246, 248, 0.88) 0%,
-      rgba(255, 246, 248, 0.74) 55%,
-      rgba(255, 246, 248, 0.90) 100%
-    );
-  }
-
+  :root[data-theme="day"] .scrim-right,
   :root[data-theme="day"] .scrim-hero {
-    background:
-      linear-gradient(180deg, rgba(255, 246, 248, 0.72) 0%, rgba(255, 246, 248, 0.46) 45%, rgba(255, 246, 248, 0.86) 100%);
+    background: transparent;
   }
 }
 

@@ -490,8 +490,8 @@ export default function App() {
         className="fixed inset-0 z-0 pointer-events-none transition-colors duration-500"
         style={{
           background: isDay
-            ? 'radial-gradient(135% 85% at 62% 18%, #FFF9FA 0%, #FFEAEE 48%, #F6CBD4 100%)'
-            : 'radial-gradient(135% 82% at 52% 108%, rgba(74, 15, 36, 0.92) 0%, rgba(48, 0, 18, 0.94) 50%, #130004 100%)',
+            ? '#020206'
+            : 'radial-gradient(135% 82% at 52% 108%, rgba(24, 6, 14, 0.92) 0%, rgba(11, 2, 7, 0.96) 52%, #020206 100%)',
         }}
       >
         <Canvas
@@ -660,8 +660,15 @@ export default function App() {
               }}
             />
 
+            <div
+              className={
+                isDay
+                  ? 'mt-4 w-full max-w-[468px] rounded-xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-4 sm:p-5 shadow-[0_18px_48px_rgba(0,0,0,0.52)] pointer-events-auto'
+                  : 'contents'
+              }
+            >
             <p
-              className={`mt-5 font-mono text-xs sm:text-sm tracking-[0.24em] uppercase ${
+              className={`${isDay ? '' : 'mt-5 '}font-mono text-xs sm:text-sm tracking-[0.24em] uppercase ${
                 isDay
                   ? 'text-[#4A0F24] font-semibold'
                   : 'text-blush-light/95 drop-shadow-[0_2px_12px_rgba(19,0,4,0.95)]'
@@ -671,7 +678,7 @@ export default function App() {
             </p>
 
             {/* Interactive Solar System Cue + Direct Planet Surface Focus Selector */}
-            <div className="mt-6 w-full max-w-[440px] pointer-events-auto">
+            <div className={`${isDay ? 'mt-4' : 'mt-6'} w-full max-w-[440px] pointer-events-auto`}>
               <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-text-muted mb-2.5 flex items-center gap-2">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
@@ -713,7 +720,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => scrollToStation(1)}
-              className={`pointer-events-auto mt-6 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase transition-colors ${
+              className={`pointer-events-auto ${isDay ? 'mt-4' : 'mt-6'} inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase transition-colors ${
                 isDay
                   ? 'text-[#4A0F24] hover:text-[#8F2D49] font-semibold'
                   : 'text-blush hover:text-white'
@@ -722,6 +729,7 @@ export default function App() {
               <span>Scroll to Explore</span>
               <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
             </button>
+            </div>
           </div>
         </section>
 
@@ -736,7 +744,13 @@ export default function App() {
           className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="my-auto w-full max-w-[548px]">
+          <div
+            className={`my-auto w-full max-w-[548px] ${
+              isDay
+                ? 'rounded-2xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
+                : ''
+            }`}
+          >
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
                 isDay ? 'text-[#8F2D49]' : 'text-blush'
@@ -832,7 +846,13 @@ export default function App() {
           className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="my-auto w-full max-w-[548px]">
+          <div
+            className={`my-auto w-full max-w-[548px] ${
+              isDay
+                ? 'rounded-2xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
+                : ''
+            }`}
+          >
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
                 isDay ? 'text-[#8F2D49]' : 'text-blush'
@@ -1026,7 +1046,13 @@ export default function App() {
           className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
-          <div className="my-auto w-full max-w-[548px]">
+          <div
+            className={`my-auto w-full max-w-[548px] ${
+              isDay
+                ? 'rounded-2xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
+                : ''
+            }`}
+          >
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
                 isDay ? 'text-[#8F2D49]' : 'text-rose'
@@ -1093,7 +1119,13 @@ export default function App() {
           </div>
 
           {/* Vertically Centered Right Contact CTA Block (identical column alignment to Saturn & Jupiter) */}
-          <div className="my-auto w-full max-w-[548px]">
+          <div
+            className={`my-auto w-full max-w-[548px] ${
+              isDay
+                ? 'rounded-2xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
+                : ''
+            }`}
+          >
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
                 isDay ? 'text-[#8F2D49]' : 'text-rose'

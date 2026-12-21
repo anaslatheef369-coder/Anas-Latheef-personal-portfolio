@@ -171,7 +171,13 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
 
   return (
     <>
-      <div className="my-auto w-full max-w-[548px]">
+      <div
+        className={`my-auto w-full max-w-[548px] ${
+          isDay
+            ? 'rounded-2xl border border-[#F6CBD4]/75 bg-[#FFF6F8]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55)]'
+            : ''
+        }`}
+      >
         <p
           className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
             isDay ? 'text-[#8F2D49]' : 'text-rose'

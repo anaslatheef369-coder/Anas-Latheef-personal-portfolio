@@ -94,12 +94,12 @@ export const PlanetNav = ({
   return (
     <nav
       aria-label="Planetary Orbital Progress Rail"
-      className={`fixed bottom-0 left-0 right-0 z-40 h-[74px] pointer-events-none select-none flex items-center transition-opacity duration-300 ${
-        hidden ? 'opacity-0' : 'opacity-100'
-      }`}
+      className={`fixed bottom-0 left-0 right-0 z-40 pointer-events-none select-none flex items-center transition-opacity duration-300 ${
+        isDay ? 'pb-3 pt-1' : 'h-[74px]'
+      } ${hidden ? 'opacity-0' : 'opacity-100'}`}
       style={{
         background: isDay
-          ? 'linear-gradient(0deg, rgba(255, 246, 248, 0.95) 0%, rgba(255, 246, 248, 0.72) 62%, rgba(255, 246, 248, 0) 100%)'
+          ? 'transparent'
           : 'linear-gradient(0deg, rgba(19, 0, 4, 0.95) 0%, rgba(19, 0, 4, 0.68) 62%, rgba(19, 0, 4, 0) 100%)',
       }}
     >
@@ -108,8 +108,14 @@ export const PlanetNav = ({
           hidden ? 'pointer-events-none' : 'pointer-events-auto'
         }`}
       >
-        {/* Inner padded track so outer labels ("01 HOME", "06 NEPTUNE") sit dead-center beneath their dots */}
-        <div className="px-6 sm:px-9">
+        {/* Inner padded track (floating frosted pill bar in Day view so real space extends edge-to-edge) */}
+        <div
+          className={
+            isDay
+              ? 'rounded-full bg-[#FFF6F8]/90 backdrop-blur-xl border border-[#F6CBD4]/75 shadow-[0_12px_32px_rgba(0,0,0,0.48)] pt-5 pb-9 px-9 sm:px-14'
+              : 'px-6 sm:px-9'
+          }
+        >
           {/* Track Base Line */}
           <div
             className={`relative h-[2px] w-full rounded-full ${
