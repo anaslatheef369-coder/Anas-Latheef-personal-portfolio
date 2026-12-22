@@ -25,6 +25,7 @@ import { CustomCursor } from './components/CustomCursor';
 import { PlanetFocusOverlay } from './components/PlanetFocusOverlay';
 import { CELESTIAL_ORDER, PLANET_FOCUS_DATA } from './components/PlanetFocusData';
 import { GlobalIntelSection } from './components/GlobalIntelSection';
+import { AdvancedTechSection } from './components/AdvancedTechSection';
 
 // ============================================================================
 // REAL PORTFOLIO DATA (PRESERVED 100%)
@@ -125,6 +126,7 @@ export default function App() {
   const [companionMode, setCompanionMode] = useState('penguin'); // 'penguin' | 'antarctic' | 'ghost' | 'off'
   const [inspectedPlanet, setInspectedPlanet] = useState(null); // null or 'sun' | 'mercury' | ... | 'neptune'
   const [intelModalOpen, setIntelModalOpen] = useState(false);
+  const [techModalOpen, setTechModalOpen] = useState(false);
   const [themeMode, setThemeMode] = useState(() => {
     if (typeof window === 'undefined') return 'day';
     try {
@@ -281,10 +283,10 @@ export default function App() {
         const dist = Math.abs(curr - center);
 
         let opacity = 0;
-        if (dist <= 0.056) {
+        if (dist <= 0.048) {
           opacity = 1;
-        } else if (dist < 0.09) {
-          opacity = 1 - (dist - 0.056) / 0.034;
+        } else if (dist < 0.078) {
+          opacity = 1 - (dist - 0.048) / 0.03;
         }
 
         // Fade Hero UI smoothly while inspecting a planet's 3D cutaway interior
@@ -985,11 +987,28 @@ export default function App() {
         </section>
 
         {/* ------------------------------------------------------------------
-            STATION 06: NEPTUNE — CONTACT FINALE (NEPTUNE LEFT + CTA RIGHT)
+            STATION 06: URANUS — ADVANCED TECHNOLOGY & FUTURE-READY SKILLS
            ------------------------------------------------------------------ */}
         <section
           ref={(el) => {
             panelRefs.current[5] = el;
+          }}
+          aria-label="Advanced Technology and Future-Ready Skills — Uranus"
+          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
+        >
+          <AdvancedTechSection
+            onModalToggle={setTechModalOpen}
+            themeMode={themeMode}
+          />
+        </section>
+
+        {/* ------------------------------------------------------------------
+            STATION 07: NEPTUNE — CONTACT FINALE (NEPTUNE LEFT + CTA RIGHT)
+           ------------------------------------------------------------------ */}
+        <section
+          ref={(el) => {
+            panelRefs.current[6] = el;
           }}
           aria-label="Contact — Neptune"
           className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
@@ -1002,7 +1021,7 @@ export default function App() {
                 isDay ? 'text-[#6E1835] font-semibold' : 'text-rose'
               }`}
             >
-              06 · NEPTUNE · FINAL ORBIT · CONTACT
+              07 · NEPTUNE · FINAL ORBIT · CONTACT
             </p>
             <p
               className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
@@ -1269,6 +1288,18 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(5)}
+          className={`shrink-0 px-3 py-1.5 border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors ${
+            isDay
+              ? 'border-[#4A0F24]/25 bg-white/85 text-[#4A0F24] hover:border-[#8F2D49] hover:text-[#8F2D49]'
+              : 'border-white/18 bg-[#1D0008]/85 text-text-main hover:border-blush hover:text-blush-light'
+          }`}
+        >
+          FUTURE TECH
+        </button>
+
+        <button
+          type="button"
+          onClick={() => scrollToStation(6)}
           className="shrink-0 px-3.5 py-1.5 bg-kelly hover:bg-kelly-light font-mono text-[10px] font-bold tracking-[0.16em] text-[#4A0F24] uppercase transition-colors shadow-[0_0_20px_rgba(45,201,42,0.38)]"
         >
           CONTACT ↗
@@ -1291,7 +1322,7 @@ export default function App() {
          ==================================================================== */}
       <CustomCursor
         companionMode={companionMode}
-        suppressCompanion={Boolean(inspectedPlanet) || intelModalOpen}
+        suppressCompanion={Boolean(inspectedPlanet) || intelModalOpen || techModalOpen}
       />
     </div>
   );

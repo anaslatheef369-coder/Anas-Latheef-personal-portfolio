@@ -645,8 +645,8 @@ const PLANET_IDS = {
   moon: 8,
 };
 
-// 6 Stations matching App.jsx & PlanetNav.jsx
-// Alternating composition: Hero (Solar right), Earth (right), Saturn (left), Mars (right), Jupiter (left), Neptune (left-center)
+// 7 Stations matching App.jsx & PlanetNav.jsx
+// Alternating composition: Hero (Solar right), Earth (right), Saturn (left), Mars (right), Jupiter (left), Uranus (right), Neptune (left-center)
 export const UNIVERSE_STATIONS = [
   {
     id: 'home',
@@ -659,7 +659,7 @@ export const UNIVERSE_STATIONS = [
   },
   {
     id: 'about',
-    progress: 0.2,
+    progress: 1 / 6,
     camPos: new THREE.Vector3(0.25, -9.2, 5.15),
     lookAt: new THREE.Vector3(0.35, -9.2, -0.8),
     pinWorld: new THREE.Vector3(1.95, -7.25, -0.8),
@@ -668,7 +668,7 @@ export const UNIVERSE_STATIONS = [
   },
   {
     id: 'skills',
-    progress: 0.4,
+    progress: 2 / 6,
     camPos: new THREE.Vector3(-0.25, -18.5, 5.5),
     lookAt: new THREE.Vector3(-0.45, -18.5, -0.9),
     pinWorld: new THREE.Vector3(-2.05, -16.65, -0.9),
@@ -677,7 +677,7 @@ export const UNIVERSE_STATIONS = [
   },
   {
     id: 'projects',
-    progress: 0.6,
+    progress: 3 / 6,
     camPos: new THREE.Vector3(0.25, -27.8, 5.05),
     lookAt: new THREE.Vector3(0.35, -27.8, -0.8),
     pinWorld: new THREE.Vector3(1.98, -25.9, -0.8),
@@ -686,7 +686,7 @@ export const UNIVERSE_STATIONS = [
   },
   {
     id: 'intel',
-    progress: 0.8,
+    progress: 4 / 6,
     camPos: new THREE.Vector3(-0.25, -37.2, 5.55),
     lookAt: new THREE.Vector3(-0.45, -37.2, -0.9),
     pinWorld: new THREE.Vector3(-2.1, -35.15, -0.9),
@@ -694,11 +694,20 @@ export const UNIVERSE_STATIONS = [
     pinSub: 'Ø 139,820 KM · GREAT RED SPOT',
   },
   {
+    id: 'future-tech',
+    progress: 5 / 6,
+    camPos: new THREE.Vector3(0.25, -46.5, 5.25),
+    lookAt: new THREE.Vector3(0.35, -46.5, -0.8),
+    pinWorld: new THREE.Vector3(2.35, -44.75, -0.8),
+    pinTitle: 'URANUS · 19.20 AU',
+    pinSub: 'Ø 50,724 KM · FUTURE TECH',
+  },
+  {
     id: 'contact',
     progress: 1.0,
-    camPos: new THREE.Vector3(-0.2, -46.5, 5.25),
-    lookAt: new THREE.Vector3(-0.35, -46.5, -0.8),
-    pinWorld: new THREE.Vector3(-1.25, -44.65, -0.8),
+    camPos: new THREE.Vector3(-0.2, -55.8, 5.25),
+    lookAt: new THREE.Vector3(-0.35, -55.8, -0.8),
+    pinWorld: new THREE.Vector3(-1.25, -53.95, -0.8),
     pinTitle: 'NEPTUNE · 30.07 AU',
     pinSub: 'Ø 49,244 KM · FINAL ORBIT',
   },
@@ -2285,7 +2294,7 @@ export const ElementalUniverse = ({
       const r = 5.0 + rand() * 34;
       const theta = rand() * Math.PI * 2;
       pos[i * 3] = Math.cos(theta) * r;
-      pos[i * 3 + 1] = 8 - rand() * 64;
+      pos[i * 3 + 1] = 8 - rand() * 76;
       pos[i * 3 + 2] = Math.sin(theta) * r - 8;
 
       const c = spectral[Math.floor(rand() * spectral.length)];
@@ -2308,7 +2317,7 @@ export const ElementalUniverse = ({
     ];
     for (let i = 0; i < dCount; i++) {
       dPos[i * 3] = (rand() - 0.5) * 22;
-      dPos[i * 3 + 1] = 4 - rand() * 58;
+      dPos[i * 3 + 1] = 4 - rand() * 70;
       dPos[i * 3 + 2] = -2 - rand() * 14;
       const c = candyNebula[i % candyNebula.length];
       dCol[i * 3] = c.r;
@@ -2471,9 +2480,24 @@ export const ElementalUniverse = ({
         moon={{ radius: 0.22, distance: 1.85, speed: 0.52 }}
       />
 
-      {/* STATION 06 (CONTACT): CLOSE-UP NEPTUNE + METHANE STREAKS + ADAMS RING + TRITON */}
+      {/* STATION 06 (FUTURE TECH): CLOSE-UP URANUS + AXIAL RINGS + TITANIA */}
       <StationPlanet
-        position={[-1.85, -46.5, -0.8]}
+        position={[2.12, -46.5, -0.8]}
+        planet="uranus"
+        radius={1.38}
+        axialTilt={[0.26, 0, 1.48]}
+        atmoColor="#8CEAFF"
+        atmoStrength={0.62}
+        ring={{ variant: 'uranus', inner: 1.38, outer: 1.98 }}
+        spinSpeed={0.14}
+        lightDir={[0.78, 0.36, 0.58]}
+        orbitalHaloColor={isDay ? '#6E1835' : '#F1AABA'}
+        moon={{ radius: 0.18, distance: 1.95, speed: 0.48 }}
+      />
+
+      {/* STATION 07 (CONTACT): CLOSE-UP NEPTUNE + METHANE STREAKS + ADAMS RING + TRITON */}
+      <StationPlanet
+        position={[-1.85, -55.8, -0.8]}
         planet="neptune"
         radius={1.48}
         axialTilt={[0.32, 0, 0.46]}

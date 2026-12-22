@@ -67,8 +67,21 @@ export const PLANET_SECTORS = [
     gradient: 'linear-gradient(155deg, #FFEAEE 0%, #D8B2BA 45%, #EA89A2 75%, #4A0F24 100%)',
   },
   {
-    id: 'contact',
+    id: 'future-tech',
     number: '06',
+    label: 'Future Tech',
+    shortLabel: 'URANUS',
+    planet: 'Uranus',
+    kicker: 'ADVANCED TECH · FUTURE-READY SKILLS',
+    au: 19.2,
+    align: 'left',
+    spacerVh: 270,
+    color: '#F1AABA', // Mid Rose
+    gradient: 'radial-gradient(circle at 32% 30%, #FFEAEE, #F1AABA 55%, #4A0F24 100%)',
+  },
+  {
+    id: 'contact',
+    number: '07',
     label: 'Contact',
     shortLabel: 'NEPTUNE',
     planet: 'Neptune',
