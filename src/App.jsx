@@ -185,9 +185,6 @@ export default function App() {
   const panelRefs = useRef([]);
   const progressFillRef = useRef(null);
   const telemetryRef = useRef(null);
-  const pinElementRef = useRef(null);
-  const pinTitleRef = useRef(null);
-  const pinSubRef = useRef(null);
   const detailsRef = useRef(null);
   const dragStateRef = useRef({
     active: false,
@@ -406,9 +403,6 @@ export default function App() {
               bubblePulseRef={bubblePulseRef}
               letterTargetsRef={letterTargetsRef}
               revealElRef={revealElRef}
-              pinElementRef={pinElementRef}
-              pinTitleRef={pinTitleRef}
-              pinSubRef={pinSubRef}
               inspectedPlanet={inspectedPlanet}
               onSelectPlanet={handleSelectPlanet}
               planetClickRef={planetClickRef}
@@ -425,50 +419,6 @@ export default function App() {
             />
           </Suspense>
         </Canvas>
-      </div>
-
-      {/* ====================================================================
-          LAYER 1.5 (z-8): FLOATING 3D-PROJECTED ASTRONOMICAL CALLOUT PIN
-         ==================================================================== */}
-      <div
-        ref={pinElementRef}
-        className="hidden lg:flex fixed top-0 left-0 z-[8] pointer-events-none items-center gap-2.5 will-change-transform"
-        style={{ opacity: 0 }}
-        aria-hidden="true"
-      >
-        <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-blush/55 animate-ping" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-blush shadow-[0_0_8px_#F6CBD4]" />
-        </span>
-        <span
-          className={`h-[1px] w-7 bg-gradient-to-r ${
-            isDay ? 'from-[#4A0F24]/70 to-[#4A0F24]/15' : 'from-blush/80 to-blush/15'
-          }`}
-        />
-        <div
-          className={`px-2.5 py-1 border backdrop-blur-md ${
-            isDay
-              ? 'bg-[#FFF6F8]/90 border-[#4A0F24]/25 shadow-[0_8px_24px_rgba(74,15,36,0.14)]'
-              : 'bg-[#130004]/90 border-blush/35 shadow-[0_8px_24px_rgba(0,0,0,0.72)]'
-          }`}
-        >
-          <div
-            ref={pinTitleRef}
-            className={`font-mono text-[10px] font-semibold tracking-[0.18em] uppercase whitespace-nowrap ${
-              isDay ? 'text-[#4A0F24]' : 'text-blush-light'
-            }`}
-          >
-            SOLAR SYSTEM · 8 PLANETS
-          </div>
-          <div
-            ref={pinSubRef}
-            className={`font-mono text-[9px] tracking-[0.15em] uppercase whitespace-nowrap ${
-              isDay ? 'text-[#6E3B49]' : 'text-text-main/80'
-            }`}
-          >
-            G2V STAR · DRAG TO ORBIT
-          </div>
-        </div>
       </div>
 
       {/* HERO 3D PLANET HOVER TOOLTIP (Appears when hovering any planet or Sun in Hero Solar System!) */}

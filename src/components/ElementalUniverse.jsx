@@ -718,7 +718,6 @@ const _tmpCam = new THREE.Vector3();
 const _tmpLook = new THREE.Vector3();
 const _tmpSunPos = new THREE.Vector3();
 const _tmpPlanetCenter = new THREE.Vector3();
-const _tmpPinProj = new THREE.Vector3();
 const _inspectCam = new THREE.Vector3(0, 0, 6.2);
 const _inspectLook = new THREE.Vector3(0, 0, 0);
 const _pickRaycaster = new THREE.Raycaster();
@@ -1883,22 +1882,18 @@ const TemryshBubbleField3D = ({
 };
 
 // ============================================================================
-// PRIORITY-FIRST CAMERA CHOREOGRAPHY & 3D CALLOUT PIN RIG
+// PRIORITY-FIRST CAMERA CHOREOGRAPHY RIG
 // Mounted FIRST inside ElementalUniverse so state.camera & matrixWorld are 100%
 // up-to-date before HeroSolarSystem, TemryshBubbleField3D, and PlanetFocus3D run!
 // ============================================================================
 const UniverseCameraRig = ({
   scrollStateRef,
   pointerNdcRef,
-  pinElementRef,
-  pinTitleRef,
-  pinSubRef,
   inspectedPlanet,
   starfieldRef,
   candyDustRef,
   isDay = false,
 }) => {
-  const lastPinIdxRef = useRef(-1);
   const inspectSpringRef = useRef({ x: 0, v: 0 });
   const fovReturnSpringRef = useRef({ x: 46, v: 0 });
 
@@ -1969,45 +1964,6 @@ const UniverseCameraRig = ({
     state.camera.position.copy(_tmpCam);
     state.camera.lookAt(_tmpLook);
     state.camera.updateMatrixWorld(true);
-
-    // Project active planet's 3D callout pin strictly inside the planet's own screen half (zero text collisions!)
-    if (pinElementRef?.current) {
-      const nearestIdx = Math.round(scaled);
-      const distFromStation = Math.abs(scaled - nearestIdx);
-      const allowPin = !inspectedPlanet && state.size.width >= 1024 && nearestIdx !== 0;
-      const pinOpacity = allowPin ? Math.max(0, 1 - distFromStation * 3.2) : 0;
-      const st = UNIVERSE_STATIONS[nearestIdx];
-
-      if (pinOpacity > 0.02 && st) {
-        _tmpPinProj.copy(st.pinWorld).project(state.camera);
-        const w = state.size.width;
-        const h = state.size.height;
-        const halfW = w * 0.5;
-        const halfH = h * 0.5;
-        const rawX = _tmpPinProj.x * halfW + halfW;
-        const rawY = -_tmpPinProj.y * halfH + halfH;
-
-        const planetOnRight = nearestIdx === 1 || nearestIdx === 3;
-        const minX = planetOnRight ? w * 0.55 : Math.max(40, w * 0.05);
-        const maxX = planetOnRight ? w - 252 : Math.max(minX + 10, w * 0.44 - 244);
-        const minY = 124;
-        const maxY = h - 135;
-
-        const sx = Math.max(minX, Math.min(maxX, rawX));
-        const sy = Math.max(minY, Math.min(maxY, rawY));
-
-        pinElementRef.current.style.opacity = pinOpacity.toFixed(3);
-        pinElementRef.current.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
-
-        if (lastPinIdxRef.current !== nearestIdx) {
-          lastPinIdxRef.current = nearestIdx;
-          if (pinTitleRef?.current) pinTitleRef.current.textContent = st.pinTitle;
-          if (pinSubRef?.current) pinSubRef.current.textContent = st.pinSub;
-        }
-      } else {
-        pinElementRef.current.style.opacity = '0';
-      }
-    }
   });
 
   return null;
@@ -2248,9 +2204,6 @@ export const ElementalUniverse = ({
   bubblePulseRef,
   letterTargetsRef,
   revealElRef,
-  pinElementRef,
-  pinTitleRef,
-  pinSubRef,
   inspectedPlanet = null,
   onSelectPlanet,
   planetClickRef,
@@ -2334,9 +2287,6 @@ export const ElementalUniverse = ({
       <UniverseCameraRig
         scrollStateRef={scrollStateRef}
         pointerNdcRef={pointerNdcRef}
-        pinElementRef={pinElementRef}
-        pinTitleRef={pinTitleRef}
-        pinSubRef={pinSubRef}
         inspectedPlanet={inspectedPlanet}
         starfieldRef={starfieldRef}
         candyDustRef={candyDustRef}

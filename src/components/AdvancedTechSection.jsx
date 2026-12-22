@@ -6,6 +6,8 @@ import {
   Compass,
   Cpu,
   Layers,
+  Play,
+  Rocket,
   Search,
   Sparkles,
   Target,
@@ -13,6 +15,8 @@ import {
 } from 'lucide-react';
 import { IridiumCard } from './IridiumCard';
 import { TechLogoBadge } from './TechLogoBadge';
+import { ProjectMiniVisual } from './TechProjectVisuals';
+import { TechProjectModal } from './TechProjectModal';
 import {
   ADVANCED_TECHNOLOGIES,
   LEARNING_STATUS_META,
@@ -21,9 +25,11 @@ import {
   TECH_CATEGORIES,
   TECH_CATEGORY_MAP,
 } from '../data/advancedTechData';
+import { ALL_TECH_PROJECTS, TECH_PROJECTS_BY_ID } from '../data/techProjectsData';
 
 const VIEW_TABS = [
   { id: 'technologies', label: 'Technologies', count: ADVANCED_TECHNOLOGIES.length, icon: Cpu },
+  { id: 'projects', label: 'Projects', count: ALL_TECH_PROJECTS.length, icon: Rocket },
   { id: 'applications', label: 'Applications', count: PRACTICAL_APPLICATIONS.length, icon: Layers },
   { id: 'roadmap', label: 'Future Roadmap', count: ROADMAP_PHASES.length, icon: Compass },
 ];
@@ -70,8 +76,9 @@ const LearningStatusPill = ({ statusKey, isDay, compact = false }) => {
 };
 
 // Expandable Technology Card (used in both inline station preview and Full Explorer modal)
-const TechnologyCard = ({ tech, isExpanded, onToggle, isDay }) => {
+const TechnologyCard = ({ tech, isExpanded, onToggle, onOpenProject, isDay }) => {
   const cat = TECH_CATEGORY_MAP[tech.category] || TECH_CATEGORIES[0];
+  const project = TECH_PROJECTS_BY_ID[tech.id];
 
   return (
     <IridiumCard
@@ -221,6 +228,106 @@ const TechnologyCard = ({ tech, isExpanded, onToggle, isDay }) => {
           </div>
         </div>
       )}
+
+      {/* 1-Click Real-World Project Launch Strip (always visible on every skill card) */}
+      {project && (
+        <div
+          className={`px-3.5 sm:px-4 py-2.5 border-t flex items-center justify-between gap-2.5 ${
+            isDay
+              ? 'border-[#4A0F24]/15 bg-[#FFF6F8]/85'
+              : 'border-white/10 bg-[#130004]/60'
+          }`}
+        >
+          <div className="min-w-0">
+            <div
+              className={`font-mono text-[8.5px] font-semibold uppercase tracking-[0.14em] truncate ${
+                isDay ? 'text-[#8F2D49]' : 'text-rose'
+              }`}
+            >
+              Project · {project.kpis[0]?.label}: {project.kpis[0]?.value}
+            </div>
+            <div
+              className={`text-xs font-display font-semibold truncate ${
+                isDay ? 'text-[#4A0F24]' : 'text-blush-light'
+              }`}
+            >
+              {project.title}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenProject?.(tech.id);
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 border font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] shrink-0 transition-colors ${
+              isDay
+                ? 'border-[#4A0F24]/30 bg-white hover:bg-[#4A0F24] hover:text-[#FFF1F4] text-[#4A0F24]'
+                : 'border-kelly/45 bg-kelly/10 hover:bg-kelly hover:text-[#4A0F24] text-kelly'
+            }`}
+          >
+            <Play className="w-2.5 h-2.5" />
+            <span>Open</span>
+          </button>
+        </div>
+      )}
+    </IridiumCard>
+  );
+};
+
+// Visual Real-World Project Gallery Card (with bespoke SVG/UI thumbnail preview)
+const ProjectGalleryCard = ({ tech, project, onOpenProject, isDay }) => {
+  const cat = TECH_CATEGORY_MAP[tech.category] || TECH_CATEGORIES[0];
+  return (
+    <IridiumCard className="p-3.5 flex flex-col gap-2.5 h-full" glowColor={cat.glow}>
+      <button
+        type="button"
+        onClick={() => onOpenProject?.(tech.id)}
+        className="w-full text-left flex flex-col gap-2.5 flex-1 focus:outline-none group"
+      >
+        <ProjectMiniVisual project={project} isDay={isDay} />
+
+        <div className="flex items-start gap-2 min-w-0">
+          <TechLogoBadge logoKey={tech.logoKey} accent={cat.accent} isDay={isDay} size="sm" />
+          <div className="min-w-0">
+            <div
+              className={`font-mono text-[9px] font-semibold uppercase tracking-[0.13em] truncate ${
+                isDay ? 'text-[#8F2D49]' : 'text-rose'
+              }`}
+            >
+              {cat.shortLabel} · {tech.name}
+            </div>
+            <h3
+              className={`text-sm font-display font-semibold leading-snug group-hover:underline decoration-blush/50 underline-offset-2 ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
+              }`}
+            >
+              {project.title}
+            </h3>
+          </div>
+        </div>
+
+        <p className={`text-xs leading-relaxed line-clamp-2 ${isDay ? 'text-[#592333]' : 'text-text-main/80'}`}>
+          {project.subtitle}
+        </p>
+
+        <div className="mt-auto pt-2 border-t border-white/10 flex items-center justify-between gap-2 w-full">
+          <span
+            className={`font-mono text-[9.5px] font-semibold tabular-nums truncate ${
+              isDay ? 'text-[#125E10]' : 'text-kelly'
+            }`}
+          >
+            {project.kpis[0]?.label}: {project.kpis[0]?.value}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] shrink-0 ${
+              isDay ? 'text-[#4A0F24]' : 'text-blush-light'
+            }`}
+          >
+            Launch <ArrowUpRight className="w-3 h-3" />
+          </span>
+        </div>
+      </button>
     </IridiumCard>
   );
 };
@@ -331,8 +438,9 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
   const [expandedAppId, setExpandedAppId] = useState('app-inventory-forecasting');
   const [selectedPhaseId, setSelectedPhaseId] = useState('phase-1');
 
-  // Full Explorer Modal State
+  // Full Explorer Modal State + Live Project Workbench State
   const [explorerOpen, setExplorerOpen] = useState(false);
+  const [activeProjectTechId, setActiveProjectTechId] = useState(null);
   const [modalTab, setModalTab] = useState('technologies');
   const [modalCat, setModalCat] = useState('all');
   const [modalStatus, setModalStatus] = useState('all');
@@ -342,24 +450,26 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
     () => new Set(['app-inventory-forecasting'])
   );
 
+  const anyModalOpen = explorerOpen || Boolean(activeProjectTechId);
+
   // Sync modal state with App (pauses cursor companion & background scroll)
   useEffect(() => {
-    onModalToggle?.(explorerOpen);
-  }, [explorerOpen, onModalToggle]);
+    onModalToggle?.(anyModalOpen);
+  }, [anyModalOpen, onModalToggle]);
 
   useEffect(() => {
-    if (!explorerOpen) return undefined;
+    if (!anyModalOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e) => {
-      if (e.key === 'Escape') setExplorerOpen(false);
+      if (e.key === 'Escape' && !activeProjectTechId) setExplorerOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [explorerOpen]);
+  }, [anyModalOpen, activeProjectTechId]);
 
   const activeCategoryMeta = useMemo(
     () => TECH_CATEGORY_MAP[selectedCat] || TECH_CATEGORIES[0],
@@ -419,13 +529,13 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
 
   const openFullExplorer = (tab = stationTab) => {
     setModalTab(tab);
-    if (tab === 'technologies') setModalCat(selectedCat);
+    if (tab === 'technologies' || tab === 'projects') setModalCat(selectedCat);
     setExplorerOpen(true);
   };
 
   return (
     <>
-      <div className="my-auto w-full max-w-[548px]">
+      <div className="my-auto w-full max-w-[548px] pt-2">
         {/* Station Identity Header */}
         <p
           className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
@@ -550,9 +660,60 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
                   onToggle={() =>
                     setExpandedTechId((prev) => (prev === tech.id ? null : tech.id))
                   }
+                  onOpenProject={setActiveProjectTechId}
                   isDay={isDay}
                 />
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================
+            INLINE VIEW 1.5: 48 INTERACTIVE REAL-WORLD SKILL PROJECTS
+           ================================================================ */}
+        {stationTab === 'projects' && (
+          <div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-3">
+              {TECH_CATEGORIES.map((cat) => {
+                const isSel = selectedCat === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCat(cat.id)}
+                    className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border font-mono text-[9.5px] font-semibold uppercase tracking-[0.11em] transition-all text-left ${
+                      isSel
+                        ? isDay
+                          ? 'border-[#4A0F24] bg-[#4A0F24] text-[#FFF1F4]'
+                          : 'border-blush bg-[#4A0F24]/95 text-blush-light shadow-[0_0_14px_rgba(246,203,212,0.22)]'
+                        : isDay
+                          ? 'border-[#4A0F24]/20 bg-white/80 text-[#4A0F24] hover:border-[#4A0F24]/50'
+                          : 'border-white/15 bg-[#1D0008]/75 text-text-main/90 hover:border-blush/40'
+                    }`}
+                  >
+                    <span className="truncate">{cat.shortLabel}</span>
+                    <span className="opacity-70 tabular-nums shrink-0">
+                      {countsByCategory[cat.id]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2.5 max-h-[300px] sm:max-h-[330px] overflow-y-auto pr-1">
+              {inlineTechs.map((tech) => {
+                const proj = TECH_PROJECTS_BY_ID[tech.id];
+                if (!proj) return null;
+                return (
+                  <ProjectGalleryCard
+                    key={tech.id}
+                    tech={tech}
+                    project={proj}
+                    onOpenProject={setActiveProjectTechId}
+                    isDay={isDay}
+                  />
+                );
+              })}
             </div>
           </div>
         )}
@@ -834,8 +995,8 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
                 </div>
               </div>
 
-              {/* Filter & Search Bar (Technologies Tab) */}
-              {modalTab === 'technologies' && (
+              {/* Filter & Search Bar (Technologies & Projects Tabs) */}
+              {(modalTab === 'technologies' || modalTab === 'projects') && (
                 <div
                   className={`px-5 sm:px-7 py-3 border-b flex flex-col gap-2.5 shrink-0 ${
                     isDay ? 'border-[#4A0F24]/15 bg-white/55' : 'border-white/10 bg-[#1D0008]/65'
@@ -957,9 +1118,40 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
                             tech={tech}
                             isExpanded={modalExpandedIds.has(tech.id)}
                             onToggle={() => toggleModalTech(tech.id)}
+                            onOpenProject={setActiveProjectTechId}
                             isDay={isDay}
                           />
                         ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {modalTab === 'projects' && (
+                  <>
+                    {filteredModalTechs.length === 0 ? (
+                      <div
+                        className={`py-16 text-center font-mono text-xs uppercase tracking-[0.16em] ${
+                          isDay ? 'text-[#6E3B49]' : 'text-text-muted'
+                        }`}
+                      >
+                        No projects match your current filter.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
+                        {filteredModalTechs.map((tech) => {
+                          const proj = TECH_PROJECTS_BY_ID[tech.id];
+                          if (!proj) return null;
+                          return (
+                            <ProjectGalleryCard
+                              key={tech.id}
+                              tech={tech}
+                              project={proj}
+                              onOpenProject={setActiveProjectTechId}
+                              isDay={isDay}
+                            />
+                          );
+                        })}
                       </div>
                     )}
                   </>
@@ -1111,6 +1303,15 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
           </div>,
           document.body
         )}
+
+      {/* LIVE INTERACTIVE PROJECT WORKBENCH MODAL (z-[80] — sits above Full Matrix) */}
+      <TechProjectModal
+        key={activeProjectTechId || 'closed'}
+        techId={activeProjectTechId}
+        onSelectTechId={setActiveProjectTechId}
+        onClose={() => setActiveProjectTechId(null)}
+        themeMode={themeMode}
+      />
     </>
   );
 };
