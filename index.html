@@ -4,16 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#4A0F24" />
+    <meta name="theme-color" content="#6DB5EE" />
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('portfolio-theme') === 'day' ? 'day' : 'night';
+          var mode = localStorage.getItem('portfolio-theme') === 'night' ? 'night' : 'day';
           document.documentElement.dataset.theme = mode;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', mode === 'day' ? '#FFF6F8' : '#4A0F24');
+          if (meta) meta.setAttribute('content', mode === 'day' ? '#6DB5EE' : '#4A0F24');
         } catch (e) {
-          document.documentElement.dataset.theme = 'night';
+          document.documentElement.dataset.theme = 'day';
         }
       })();
     </script>

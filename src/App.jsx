@@ -126,11 +126,11 @@ export default function App() {
   const [inspectedPlanet, setInspectedPlanet] = useState(null); // null or 'sun' | 'mercury' | ... | 'neptune'
   const [intelModalOpen, setIntelModalOpen] = useState(false);
   const [themeMode, setThemeMode] = useState(() => {
-    if (typeof window === 'undefined') return 'night';
+    if (typeof window === 'undefined') return 'day';
     try {
-      return window.localStorage.getItem('portfolio-theme') === 'day' ? 'day' : 'night';
+      return window.localStorage.getItem('portfolio-theme') === 'night' ? 'night' : 'day';
     } catch {
-      return 'night';
+      return 'day';
     }
   });
   const isDay = themeMode === 'day';
@@ -143,7 +143,7 @@ export default function App() {
       // ignore storage errors
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', themeMode === 'day' ? '#FFF6F8' : '#4A0F24');
+    if (meta) meta.setAttribute('content', themeMode === 'day' ? '#6DB5EE' : '#4A0F24');
   }, [themeMode]);
 
   const toggleThemeMode = useCallback(() => {
@@ -386,7 +386,7 @@ export default function App() {
         className="fixed inset-0 z-0 pointer-events-none transition-colors duration-500"
         style={{
           background: isDay
-            ? '#020206'
+            ? 'linear-gradient(180deg, #5BA6E8 0%, #8EC8F5 45%, #C6E5FA 100%)'
             : 'radial-gradient(135% 82% at 52% 108%, rgba(24, 6, 14, 0.92) 0%, rgba(11, 2, 7, 0.96) 52%, #020206 100%)',
         }}
       >
@@ -563,7 +563,7 @@ export default function App() {
             <p
               className={`mt-5 font-mono text-xs sm:text-sm tracking-[0.24em] uppercase ${
                 isDay
-                  ? 'text-white font-semibold drop-shadow-[0_2px_12px_rgba(2,3,8,0.92)]'
+                  ? 'text-[#4A0F24] font-semibold drop-shadow-[0_1px_6px_rgba(255,255,255,0.55)]'
                   : 'text-blush-light/95 drop-shadow-[0_2px_12px_rgba(19,0,4,0.95)]'
               }`}
             >
@@ -572,11 +572,15 @@ export default function App() {
 
             {/* Interactive Solar System Cue + Direct Planet Surface Focus Selector */}
             <div className="mt-6 w-full max-w-[440px] pointer-events-auto">
-              <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-text-muted mb-2.5 flex items-center gap-2">
+              <p
+                className={`font-mono text-[10px] tracking-[0.18em] uppercase mb-2.5 flex items-center gap-2 ${
+                  isDay ? 'text-[#592333] font-medium' : 'text-text-muted'
+                }`}
+              >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     isDay
-                      ? 'bg-blush shadow-[0_0_8px_rgba(246,203,212,0.8)]'
+                      ? 'bg-[#6E1835]'
                       : 'bg-blush shadow-[0_0_8px_#F6CBD4]'
                   }`}
                 />
@@ -592,7 +596,7 @@ export default function App() {
                       onClick={() => handleSelectPlanet(id)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border backdrop-blur-md font-mono text-[9.5px] font-semibold tracking-[0.14em] uppercase transition-all ${
                         isDay
-                          ? 'border-[#F6CBD4]/60 bg-white/90 hover:border-white hover:bg-[#FFEAEE] text-[#4A0F24] shadow-[0_4px_14px_rgba(0,0,0,0.35)]'
+                          ? 'border-[#4A0F24]/20 bg-white/85 hover:border-[#4A0F24] hover:bg-[#FFEAEE] text-[#4A0F24] shadow-[0_4px_12px_rgba(22,74,138,0.14)]'
                           : 'border-white/15 bg-[#1D0008]/80 hover:border-blush hover:bg-blush/15 text-text-main/90 hover:text-blush-light'
                       }`}
                     >
@@ -615,7 +619,7 @@ export default function App() {
               onClick={() => scrollToStation(1)}
               className={`pointer-events-auto mt-6 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase transition-colors ${
                 isDay
-                  ? 'text-white hover:text-blush font-semibold drop-shadow-[0_2px_10px_rgba(2,3,8,0.85)]'
+                  ? 'text-[#4A0F24] hover:text-[#6E1835] font-semibold drop-shadow-[0_1px_6px_rgba(255,255,255,0.5)]'
                   : 'text-blush hover:text-white'
               }`}
             >
@@ -639,26 +643,22 @@ export default function App() {
           <div className="my-auto w-full max-w-[548px]">
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
-                isDay
-                  ? 'text-blush drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-blush'
+                isDay ? 'text-[#6E1835] font-semibold' : 'text-blush'
               }`}
             >
               02 · EARTH · ORIGIN &amp; IDENTITY
             </p>
             <p
               className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
-                isDay
-                  ? 'text-blush-light drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-blush'
+                isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush'
               }`}
             >
               SELF-TAUGHT INVENTORY &amp; AI LEADER
             </p>
 
             <h2
-              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-5 sm:whitespace-nowrap text-white ${
-                isDay ? 'drop-shadow-[0_2px_12px_rgba(2,3,8,0.85)]' : ''
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-5 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
               }`}
             >
               About <span className="text-blush-gradient font-semibold">Me.</span>
@@ -667,9 +667,23 @@ export default function App() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 mb-5">
               {/* Compact Profile Portrait with Blush/Wine Orbital Ring */}
               <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
-                <div className="absolute -inset-2 rounded-full border border-dashed border-blush/50 animate-spin-slow pointer-events-none" />
-                <div className="absolute -inset-1 rounded-xl border border-blush/55 shadow-[0_0_24px_rgba(246,203,212,0.3)] pointer-events-none" />
-                <div className="w-full h-full rounded-xl overflow-hidden border border-blush/50 bg-[#130004] relative z-10">
+                <div
+                  className={`absolute -inset-2 rounded-full border border-dashed animate-spin-slow pointer-events-none ${
+                    isDay ? 'border-[#4A0F24]/45' : 'border-blush/50'
+                  }`}
+                />
+                <div
+                  className={`absolute -inset-1 rounded-xl border pointer-events-none ${
+                    isDay
+                      ? 'border-[#4A0F24]/30 shadow-[0_0_24px_rgba(74,15,36,0.16)]'
+                      : 'border-blush/55 shadow-[0_0_24px_rgba(246,203,212,0.3)]'
+                  }`}
+                />
+                <div
+                  className={`w-full h-full rounded-xl overflow-hidden border relative z-10 ${
+                    isDay ? 'border-[#4A0F24]/30 bg-white' : 'border-blush/50 bg-[#130004]'
+                  }`}
+                >
                   <img
                     src="/legacy/profile.jpg"
                     alt="Anas Latheef"
@@ -725,26 +739,22 @@ export default function App() {
           <div className="my-auto w-full max-w-[548px]">
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
-                isDay
-                  ? 'text-blush drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-blush'
+                isDay ? 'text-[#6E1835] font-semibold' : 'text-blush'
               }`}
             >
               03 · SATURN · CORE CAPABILITIES
             </p>
             <p
               className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
-                isDay
-                  ? 'text-blush-light drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-rose'
+                isDay ? 'text-[#4A0F24] font-semibold' : 'text-rose'
               }`}
             >
               MULTI-RING TECHNICAL ARSENAL
             </p>
 
             <h2
-              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-4 sm:whitespace-nowrap text-white ${
-                isDay ? 'drop-shadow-[0_2px_12px_rgba(2,3,8,0.85)]' : ''
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-4 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
               }`}
             >
               Skills &amp; <span className="text-blush-gradient font-semibold">Stack.</span>
@@ -927,26 +937,22 @@ export default function App() {
           <div className="my-auto w-full max-w-[548px]">
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
-                isDay
-                  ? 'text-blush drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-rose'
+                isDay ? 'text-[#6E1835] font-semibold' : 'text-rose'
               }`}
             >
               04 · MARS · SYSTEMS DEPLOYED
             </p>
             <p
               className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
-                isDay
-                  ? 'text-blush-light drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-blush'
+                isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush'
               }`}
             >
               PRODUCTION LOGISTICS &amp; AI PLATFORMS
             </p>
 
             <h2
-              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-5 sm:whitespace-nowrap text-white ${
-                isDay ? 'drop-shadow-[0_2px_12px_rgba(2,3,8,0.85)]' : ''
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-5 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
               }`}
             >
               Systems <span className="text-blush-gradient font-semibold">Deployed.</span>
@@ -993,26 +999,22 @@ export default function App() {
           <div className="my-auto w-full max-w-[548px]">
             <p
               className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
-                isDay
-                  ? 'text-blush drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-rose'
+                isDay ? 'text-[#6E1835] font-semibold' : 'text-rose'
               }`}
             >
               06 · NEPTUNE · FINAL ORBIT · CONTACT
             </p>
             <p
               className={`font-mono text-[11px] tracking-[0.16em] uppercase mb-3 ${
-                isDay
-                  ? 'text-blush-light drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-                  : 'text-blush'
+                isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush'
               }`}
             >
               READY FOR MISSION DEPLOYMENT
             </p>
 
             <h2
-              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-4 sm:whitespace-nowrap text-white ${
-                isDay ? 'drop-shadow-[0_2px_12px_rgba(2,3,8,0.85)]' : ''
+              className={`text-[clamp(30px,4vw,60px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] mb-4 sm:whitespace-nowrap ${
+                isDay ? 'text-[#4A0F24]' : 'text-white'
               }`}
             >
               Initiate <span className="text-blush-gradient font-semibold">Contact.</span>
@@ -1054,7 +1056,7 @@ export default function App() {
 
             <div
               className={`flex flex-wrap items-center justify-between gap-4 pt-4 border-t ${
-                isDay ? 'border-white/20' : 'border-white/12'
+                isDay ? 'border-[#4A0F24]/20' : 'border-white/12'
               }`}
             >
               <div className="flex items-center gap-5">

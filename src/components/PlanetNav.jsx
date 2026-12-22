@@ -99,7 +99,7 @@ export const PlanetNav = ({
       }`}
       style={{
         background: isDay
-          ? 'linear-gradient(0deg, rgba(2, 3, 8, 0.82) 0%, rgba(2, 3, 8, 0.48) 62%, rgba(2, 3, 8, 0) 100%)'
+          ? 'linear-gradient(0deg, rgba(214, 238, 253, 0.88) 0%, rgba(214, 238, 253, 0.48) 62%, rgba(214, 238, 253, 0) 100%)'
           : 'linear-gradient(0deg, rgba(19, 0, 4, 0.95) 0%, rgba(19, 0, 4, 0.68) 62%, rgba(19, 0, 4, 0) 100%)',
       }}
     >
@@ -113,7 +113,7 @@ export const PlanetNav = ({
           {/* Track Base Line */}
           <div
             className={`relative h-[2px] w-full rounded-full ${
-              isDay ? 'bg-white/20' : 'bg-white/12'
+              isDay ? 'bg-[#4A0F24]/20' : 'bg-white/12'
             }`}
           >
             {/* Full-width progress gradient revealed via clip-path */}
@@ -123,10 +123,10 @@ export const PlanetNav = ({
               style={{
                 clipPath: 'inset(0 100% 0 0)',
                 background: isDay
-                  ? 'linear-gradient(90deg, #F6CBD4 0%, #FFEAEE 55%, #FFFFFF 100%)'
+                  ? 'linear-gradient(90deg, #8F2D49 0%, #4A0F24 100%)'
                   : 'linear-gradient(90deg, #6E3B49 0%, #EA89A2 45%, #F6CBD4 100%)',
                 boxShadow: isDay
-                  ? '0 0 12px rgba(255, 255, 255, 0.55)'
+                  ? '0 0 10px rgba(74, 15, 36, 0.28)'
                   : '0 0 12px rgba(246, 203, 212, 0.55)',
               }}
             />
@@ -136,7 +136,7 @@ export const PlanetNav = ({
               const pct = (idx / (total - 1)) * 100;
               const isActive = activeIndex === idx;
               const isPassed = idx <= activeIndex;
-              const nodeColor = isDay ? (isActive ? '#FFFFFF' : '#F6CBD4') : sector.color;
+              const nodeColor = isDay ? (isActive ? '#4A0F24' : '#6E1835') : sector.color;
 
               return (
                 <button
@@ -158,15 +158,15 @@ export const PlanetNav = ({
                       background: isPassed
                         ? nodeColor
                         : isDay
-                          ? 'rgba(255, 255, 255, 0.30)'
+                          ? 'rgba(74, 15, 36, 0.28)'
                           : 'rgba(255, 241, 244, 0.22)',
                       boxShadow: isActive
                         ? isDay
-                          ? '0 0 0 4px rgba(255, 255, 255, 0.22), 0 0 14px rgba(255, 255, 255, 0.72)'
+                          ? '0 0 0 4px rgba(74, 15, 36, 0.16), 0 0 12px rgba(74, 15, 36, 0.30)'
                           : `0 0 0 4px rgba(246, 203, 212, 0.18), 0 0 16px ${sector.color}`
                         : isPassed
                           ? isDay
-                            ? '0 0 8px rgba(246, 203, 212, 0.55)'
+                            ? '0 0 6px rgba(110, 24, 53, 0.30)'
                             : `0 0 8px ${sector.color}`
                           : 'none',
                     }}
@@ -177,10 +177,10 @@ export const PlanetNav = ({
                     className={`absolute top-[33px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] tracking-[0.15em] uppercase transition-colors duration-300 ${
                       isActive
                         ? isDay
-                          ? 'text-white font-semibold opacity-100'
+                          ? 'text-[#4A0F24] font-semibold opacity-100'
                           : 'text-blush-light font-semibold opacity-100'
                         : isDay
-                          ? 'hidden md:block text-text-muted/85 group-hover:text-white opacity-90'
+                          ? 'hidden md:block text-[#592333]/90 group-hover:text-[#4A0F24] opacity-90'
                           : 'hidden md:block text-text-muted/65 group-hover:text-white opacity-85'
                     }`}
                   >

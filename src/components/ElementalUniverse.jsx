@@ -1090,6 +1090,7 @@ const HeroSolarSystem = ({
   hoverTitleRef,
   hoverSubRef,
   heroSurfaceRef,
+  isDay = false,
 }) => {
   const systemRef = useRef();
   const sunMeshRef = useRef();
@@ -1344,7 +1345,7 @@ const HeroSolarSystem = ({
         initialAngle={0.9}
         atmoColor="#C4BEB4"
         atmoStrength={0.12}
-        orbitTint="#F6CBD4"
+        orbitTint={isDay ? '#592333' : '#F6CBD4'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1361,7 +1362,7 @@ const HeroSolarSystem = ({
         initialAngle={2.5}
         atmoColor="#FFE08C"
         atmoStrength={0.55}
-        orbitTint="#FFEAEE"
+        orbitTint={isDay ? '#6E1835' : '#FFEAEE'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1381,7 +1382,7 @@ const HeroSolarSystem = ({
         atmoStrength={0.65}
         hasClouds
         moon={{ radius: 0.055, distance: 2.05, speed: 1.5 }}
-        orbitTint="#F1AABA"
+        orbitTint={isDay ? '#592333' : '#F1AABA'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1399,7 +1400,7 @@ const HeroSolarSystem = ({
         axialTilt={[0.08, 0, 0.44]}
         atmoColor="#FF7A5A"
         atmoStrength={0.38}
-        orbitTint="#EA89A2"
+        orbitTint={isDay ? '#6E1835' : '#EA89A2'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1420,7 +1421,7 @@ const HeroSolarSystem = ({
         axialTilt={[0.04, 0, 0.05]}
         atmoColor="#FFAB73"
         atmoStrength={0.28}
-        orbitTint="#F6CBD4"
+        orbitTint={isDay ? '#592333' : '#F6CBD4'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1439,7 +1440,7 @@ const HeroSolarSystem = ({
         atmoColor="#FFE0B5"
         atmoStrength={0.32}
         ring={{ variant: 'saturn', inner: 1.32, outer: 2.34 }}
-        orbitTint="#F1AABA"
+        orbitTint={isDay ? '#6E1835' : '#F1AABA'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1458,7 +1459,7 @@ const HeroSolarSystem = ({
         atmoColor="#5CF4E0"
         atmoStrength={0.48}
         ring={{ variant: 'uranus', inner: 1.38, outer: 1.76 }}
-        orbitTint="#FFEAEE"
+        orbitTint={isDay ? '#592333' : '#FFEAEE'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1477,7 +1478,7 @@ const HeroSolarSystem = ({
         atmoColor="#769CFF"
         atmoStrength={0.58}
         ring={{ variant: 'neptune', inner: 1.4, outer: 1.74 }}
-        orbitTint="#EA89A2"
+        orbitTint={isDay ? '#6E1835' : '#EA89A2'}
         sunRef={sunMeshRef}
         speedRef={speedRef}
         registerBody={registerBody}
@@ -1886,6 +1887,7 @@ const UniverseCameraRig = ({
   inspectedPlanet,
   starfieldRef,
   candyDustRef,
+  isDay = false,
 }) => {
   const lastPinIdxRef = useRef(-1);
   const inspectSpringRef = useRef({ x: 0, v: 0 });
@@ -1897,7 +1899,7 @@ const UniverseCameraRig = ({
     if (starfieldRef?.current) starfieldRef.current.rotation.y += dt * 0.012;
     if (candyDustRef?.current) {
       candyDustRef.current.rotation.y -= dt * 0.008;
-      candyDustRef.current.visible = !inspectedPlanet;
+      candyDustRef.current.visible = !inspectedPlanet && !isDay;
     }
 
     const ss = scrollStateRef.current;
@@ -2003,15 +2005,17 @@ const UniverseCameraRig = ({
 };
 
 // ============================================================================
-// PHOTOREALISTIC 8K MILKY WAY & OUTER SPACE SKYDOME (CAMERA-LOCKED)
-// CC BY 4.0 Solar System Scope / NASA Gaia star map (/textures/space/8k_stars_milky_way.jpg)
+// DUAL SKYDOME: REAL DAYLIGHT SKY BLUE + SUNLIT CLOUDS (DAY)
+//               8K MILKY WAY & OUTER SPACE (NIGHT)
 // ============================================================================
 const MILKY_WAY_VERTEX = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vDir;
+varying vec3 vWorldDir;
 void main() {
   vUv = uv;
   vDir = normalize(position);
+  vWorldDir = normalize((modelMatrix * vec4(position, 0.0)).xyz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -2021,48 +2025,101 @@ uniform sampler2D uMap;
 uniform float uHasMap;
 uniform float uExposure;
 uniform float uNightTint;
+uniform float uDayMix;
+uniform float uTime;
 varying vec2 vUv;
 varying vec3 vDir;
+varying vec3 vWorldDir;
+
+float skyHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float skyNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(skyHash(i + vec2(0.0, 0.0)), skyHash(i + vec2(1.0, 0.0)), u.x),
+    mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float skyFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; i++) {
+    v += a * skyNoise(p);
+    p = rot * p * 2.04 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
 
 void main() {
-  vec3 dir = normalize(vDir);
-  // Galactic equator sits at dir.y == 0 in local texture coordinates (tilted by mesh rotation)
-  float band = exp(-pow(dir.y * 3.8, 2.0));
-
-  vec3 col;
-  if (uHasMap > 0.5) {
-    vec3 texLinear = texture2D(uMap, vUv).rgb;
-    float rawLuma = dot(texLinear, vec3(0.2126, 0.7152, 0.0722));
-
-    // Smooth black-point toe eliminates 8-bit JPEG quantization blocks in near-black sky
-    // while keeping every real star and Milky Way dust cloud intact.
-    float cleanMask = smoothstep(0.0028, 0.042, rawLuma);
-    vec3 starClouds = texLinear * cleanMask;
-
-    // Gentle exposure boost with natural photographic film shoulder (no banding!)
-    vec3 lifted = pow(max(starClouds, vec3(0.0)), vec3(0.86)) * uExposure;
-    float luma = dot(lifted, vec3(0.2126, 0.7152, 0.0722));
-    vec3 rich = mix(vec3(luma), lifted, 1.24);
-
-    // Subtle continuous galactic glow along the Milky Way equator so dust transitions are silky-smooth
-    float coreGlow = exp(-pow(dir.y * 4.2, 2.0)) * exp(-pow(abs(dir.x - 0.85) * 1.4, 2.0));
-    rich += mix(vec3(0.010, 0.014, 0.028), vec3(0.042, 0.028, 0.018), coreGlow) * band * 0.45 * uExposure;
-
-    // Soft filmic tone curve + deep cosmic vacuum black (#020308 linear)
-    vec3 mapped = rich / (vec3(1.0) + rich * 0.35);
-    vec3 vacuum = mix(vec3(0.0005, 0.0008, 0.0022), vec3(0.0024, 0.0006, 0.0014), uNightTint);
-    col = mapped + vacuum;
-
-    // Encode linear back to sRGB for accurate photographic brightness inside ShaderMaterial
-    col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
-  } else {
-    // Immediate outer-space fallback while 8K JPEG streams in
-    vec3 spaceBase = vec3(0.008, 0.012, 0.032);
-    vec3 faintBand = vec3(0.045, 0.052, 0.085) * band;
-    col = spaceBase + faintBand;
+  vec3 nightCol = vec3(0.008, 0.012, 0.032);
+  if (uDayMix < 0.999) {
+    vec3 dir = normalize(vDir);
+    float band = exp(-pow(dir.y * 3.8, 2.0));
+    if (uHasMap > 0.5) {
+      vec3 texLinear = texture2D(uMap, vUv).rgb;
+      float rawLuma = dot(texLinear, vec3(0.2126, 0.7152, 0.0722));
+      float cleanMask = smoothstep(0.0028, 0.042, rawLuma);
+      vec3 starClouds = texLinear * cleanMask;
+      vec3 lifted = pow(max(starClouds, vec3(0.0)), vec3(0.86)) * uExposure;
+      float luma = dot(lifted, vec3(0.2126, 0.7152, 0.0722));
+      vec3 rich = mix(vec3(luma), lifted, 1.24);
+      float coreGlow = exp(-pow(dir.y * 4.2, 2.0)) * exp(-pow(abs(dir.x - 0.85) * 1.4, 2.0));
+      rich += mix(vec3(0.010, 0.014, 0.028), vec3(0.042, 0.028, 0.018), coreGlow) * band * 0.45 * uExposure;
+      vec3 mapped = rich / (vec3(1.0) + rich * 0.35);
+      vec3 vacuum = mix(vec3(0.0005, 0.0008, 0.0022), vec3(0.0024, 0.0006, 0.0014), uNightTint);
+      nightCol = pow(max(mapped + vacuum, vec3(0.0)), vec3(1.0 / 2.2));
+    } else {
+      nightCol = vec3(0.008, 0.012, 0.032) + vec3(0.045, 0.052, 0.085) * band;
+    }
   }
 
-  gl_FragColor = vec4(col, 1.0);
+  vec3 dayCol = vec3(0.557, 0.784, 0.961);
+  if (uDayMix > 0.001) {
+    vec3 wDir = normalize(vWorldDir);
+    float elev = clamp(wDir.y, -0.35, 1.0);
+
+    // Physical clear-day Rayleigh zenith-to-horizon sky blue gradient
+    vec3 cHorizon = vec3(0.839, 0.933, 0.992); // #D6EEFD
+    vec3 cLower   = vec3(0.635, 0.831, 0.973); // #A2D4F8
+    vec3 cMid     = vec3(0.482, 0.753, 0.953); // #7BC0F3
+    vec3 cZenith  = vec3(0.329, 0.631, 0.902); // #54A1E6
+
+    vec3 sky = mix(cHorizon, cLower, smoothstep(-0.08, 0.16, elev));
+    sky = mix(sky, cMid, smoothstep(0.16, 0.48, elev));
+    sky = mix(sky, cZenith, smoothstep(0.48, 0.92, elev));
+
+    // Warm sunlit Mie atmospheric scatter & soft horizon haze
+    vec3 sunDir = normalize(vec3(0.52, 0.42, -0.74));
+    float sunDot = max(dot(wDir, sunDir), 0.0);
+    sky += pow(sunDot, 5.0) * vec3(0.14, 0.13, 0.10);
+    sky += exp(-abs(wDir.y) * 5.5) * vec3(0.08, 0.09, 0.10);
+
+    // Gentle, sunlit drifting cumulus/cirrus clouds in upper atmosphere
+    vec2 cloudUv = wDir.xz / (max(wDir.y, 0.06) + 0.32);
+    cloudUv = cloudUv * 1.15 + vec2(uTime * 0.0045, uTime * 0.0018);
+    float n1 = skyFbm(cloudUv);
+    float n2 = skyFbm(cloudUv * 2.1 + vec2(3.4, -1.7) + uTime * 0.002);
+    float density = smoothstep(0.49, 0.78, n1 * 0.72 + n2 * 0.28);
+    float cloudBand = smoothstep(0.01, 0.22, wDir.y) * smoothstep(0.92, 0.38, wDir.y);
+    float cloudAlpha = density * cloudBand * 0.62;
+
+    float litShift = smoothstep(0.35, 0.80, n1 + sunDot * 0.18);
+    vec3 cloudShadow = vec3(0.76, 0.88, 0.98);
+    vec3 cloudLit = vec3(0.99, 0.995, 1.0);
+    vec3 cloudCol = mix(cloudShadow, cloudLit, litShift);
+
+    dayCol = clamp(mix(sky, cloudCol, cloudAlpha), 0.0, 1.0);
+  }
+
+  gl_FragColor = vec4(mix(nightCol, dayCol, uDayMix), 1.0);
 }
 `;
 
@@ -2073,7 +2130,7 @@ const DUMMY_SPACE_TEX = (() => {
   return tex;
 })();
 
-const MilkyWaySkydome = ({ isDay = false }) => {
+const MilkyWaySkydome = ({ isDay = true }) => {
   const domeRef = useRef();
   const matRef = useRef();
   const { gl } = useThree();
@@ -2082,8 +2139,10 @@ const MilkyWaySkydome = ({ isDay = false }) => {
     () => ({
       uMap: { value: DUMMY_SPACE_TEX },
       uHasMap: { value: 0 },
-      uExposure: { value: isDay ? 1.55 : 1.18 },
-      uNightTint: { value: isDay ? 0.0 : 0.06 },
+      uExposure: { value: 1.18 },
+      uNightTint: { value: 0.06 },
+      uDayMix: { value: isDay ? 1.0 : 0.0 },
+      uTime: { value: 0.0 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -2132,19 +2191,14 @@ const MilkyWaySkydome = ({ isDay = false }) => {
     const dt = Math.min(delta, 0.05);
     if (domeRef.current) {
       domeRef.current.position.copy(state.camera.position);
-      domeRef.current.rotation.y += dt * 0.0022;
+      if (!isDay) domeRef.current.rotation.y += dt * 0.0022;
     }
     if (matRef.current) {
-      const targetExp = isDay ? 1.55 : 1.18;
-      const targetTint = isDay ? 0.0 : 0.06;
-      matRef.current.uniforms.uExposure.value = THREE.MathUtils.lerp(
-        matRef.current.uniforms.uExposure.value,
-        targetExp,
-        Math.min(1, dt * 4.5)
-      );
-      matRef.current.uniforms.uNightTint.value = THREE.MathUtils.lerp(
-        matRef.current.uniforms.uNightTint.value,
-        targetTint,
+      matRef.current.uniforms.uTime.value += dt;
+      const targetDay = isDay ? 1.0 : 0.0;
+      matRef.current.uniforms.uDayMix.value = THREE.MathUtils.lerp(
+        matRef.current.uniforms.uDayMix.value,
+        targetDay,
         Math.min(1, dt * 4.5)
       );
     }
@@ -2277,20 +2331,22 @@ export const ElementalUniverse = ({
         inspectedPlanet={inspectedPlanet}
         starfieldRef={starfieldRef}
         candyDustRef={candyDustRef}
+        isDay={isDay}
       />
 
-      {/* Photorealistic 8K Milky Way & Outer Space Skydome (always visible in both Day & Night views) */}
+      {/* Dual Skydome: Real Daylight Sky Blue + Clouds (Day) / 8K Milky Way (Night) */}
       <MilkyWaySkydome isDay={isDay} />
 
-      <fog attach="fog" args={['#020206', 30, 88]} />
+      <fog key={isDay ? 'fog-day' : 'fog-night'} attach="fog" args={[isDay ? '#B8E0FC' : '#020206', 32, 92]} />
 
-      {/* Crisp space lighting — brighter solar fill in Day view, moodier in Night view */}
-      <ambientLight intensity={isDay ? 0.58 : 0.28} color={isDay ? '#FFFFFF' : '#FFE8EE'} />
-      <directionalLight position={[8, 6, 8]} intensity={isDay ? 2.25 : 1.6} color={isDay ? '#FFFFFF' : '#FFF1F4'} />
+      {/* Natural daylight fill in Day view, moody space light in Night view */}
+      <ambientLight intensity={isDay ? 0.78 : 0.28} color={isDay ? '#EDF6FF' : '#FFE8EE'} />
+      <directionalLight position={[8, 6, 8]} intensity={isDay ? 2.25 : 1.6} color={isDay ? '#FFFDF8' : '#FFF1F4'} />
 
-      {/* 3D Astronomical Spectral Parallax Starfield (always visible for outer-space depth) */}
+      {/* 3D Astronomical Spectral Parallax Starfield (Night Milky Way view only) */}
       <Points
         ref={starfieldRef}
+        visible={!isDay}
         positions={starPos}
         colors={starCol}
         stride={3}
@@ -2304,12 +2360,12 @@ export const ElementalUniverse = ({
           depthWrite={false}
           fog={false}
           blending={THREE.AdditiveBlending}
-          opacity={isDay ? 0.92 : 0.85}
+          opacity={0.85}
         />
       </Points>
 
-      {/* Subtle Cosmic Stardust */}
-      <Points ref={candyDustRef} positions={dustPos} colors={dustCol} stride={3} frustumCulled={false}>
+      {/* Subtle Cosmic Stardust (Night Milky Way view only) */}
+      <Points ref={candyDustRef} visible={!isDay} positions={dustPos} colors={dustCol} stride={3} frustumCulled={false}>
         <PointMaterial
           transparent
           vertexColors
@@ -2318,7 +2374,7 @@ export const ElementalUniverse = ({
           depthWrite={false}
           fog={false}
           blending={THREE.AdditiveBlending}
-          opacity={isDay ? 0.14 : 0.22}
+          opacity={0.22}
         />
       </Points>
 
@@ -2335,6 +2391,7 @@ export const ElementalUniverse = ({
         hoverTitleRef={hoverTitleRef}
         hoverSubRef={hoverSubRef}
         heroSurfaceRef={heroSurfaceRef}
+        isDay={isDay}
       />
       <TemryshBubbleField3D
         scrollStateRef={scrollStateRef}
@@ -2368,7 +2425,7 @@ export const ElementalUniverse = ({
         hasClouds
         spinSpeed={0.11}
         lightDir={[0.78, 0.34, 0.56]}
-        orbitalHaloColor="#FFEAEE"
+        orbitalHaloColor={isDay ? '#592333' : '#FFEAEE'}
         moon={{ radius: 0.31, distance: 1.92, speed: 0.38 }}
       />
 
@@ -2383,7 +2440,7 @@ export const ElementalUniverse = ({
         ring={{ variant: 'saturn', inner: 1.32, outer: 2.38 }}
         spinSpeed={0.15}
         lightDir={[-0.72, 0.42, 0.62]}
-        orbitalHaloColor="#F1AABA"
+        orbitalHaloColor={isDay ? '#6E1835' : '#F1AABA'}
       />
 
       {/* STATION 04 (PROJECTS): CLOSE-UP MARS + CRATERED TERRAIN + PHOBOS */}
@@ -2396,7 +2453,7 @@ export const ElementalUniverse = ({
         atmoStrength={0.46}
         spinSpeed={0.13}
         lightDir={[0.82, 0.32, 0.54]}
-        orbitalHaloColor="#EA89A2"
+        orbitalHaloColor={isDay ? '#6E1835' : '#EA89A2'}
         moon={{ radius: 0.16, distance: 1.82, speed: 0.68 }}
       />
 
@@ -2410,7 +2467,7 @@ export const ElementalUniverse = ({
         atmoStrength={0.34}
         spinSpeed={0.19}
         lightDir={[-0.76, 0.35, 0.62]}
-        orbitalHaloColor="#F6CBD4"
+        orbitalHaloColor={isDay ? '#592333' : '#F6CBD4'}
         moon={{ radius: 0.22, distance: 1.85, speed: 0.52 }}
       />
 
@@ -2425,7 +2482,7 @@ export const ElementalUniverse = ({
         ring={{ variant: 'neptune', inner: 1.4, outer: 1.92 }}
         spinSpeed={0.16}
         lightDir={[-0.7, 0.38, 0.66]}
-        orbitalHaloColor="#EA89A2"
+        orbitalHaloColor={isDay ? '#6E1835' : '#EA89A2'}
         moon={{ radius: 0.2, distance: 2.02, speed: -0.45 }}
       />
     </group>

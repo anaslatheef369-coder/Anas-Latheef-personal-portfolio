@@ -174,18 +174,14 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
       <div className="my-auto w-full max-w-[548px]">
         <p
           className={`font-mono text-[10px] tracking-[0.22em] uppercase mb-1.5 ${
-            isDay
-              ? 'text-blush drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-              : 'text-rose'
+            isDay ? 'text-[#6E1835] font-semibold' : 'text-rose'
           }`}
         >
           05 · JUPITER · GLOBAL INTELLIGENCE
         </p>
         <p
           className={`font-mono text-[11px] tracking-[0.15em] uppercase mb-3 ${
-            isDay
-              ? 'text-blush-light drop-shadow-[0_1px_6px_rgba(2,3,8,0.85)]'
-              : 'text-blush'
+            isDay ? 'text-[#4A0F24] font-semibold' : 'text-blush'
           }`}
         >
           CURRENT AFFAIRS · SUPPLY CHAIN · BUSINESS &amp; OPERATIONS
@@ -194,8 +190,8 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
         {/* Heading + Live Status + Full Desk Trigger */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
           <h2
-            className={`text-[clamp(28px,3.8vw,52px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] whitespace-nowrap text-white ${
-              isDay ? 'drop-shadow-[0_2px_12px_rgba(2,3,8,0.85)]' : ''
+            className={`text-[clamp(28px,3.8vw,52px)] font-display font-extralight leading-[1.05] tracking-[-0.03em] whitespace-nowrap ${
+              isDay ? 'text-[#4A0F24]' : 'text-white'
             }`}
           >
             Global <span className="text-blush-gradient font-semibold">Briefings.</span>
