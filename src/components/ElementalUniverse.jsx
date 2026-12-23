@@ -1956,6 +1956,14 @@ const UniverseCameraRig = ({
     _tmpCam.x += px * 0.42 * parallaxScale;
     _tmpCam.y += py * 0.26 * parallaxScale;
 
+    // On portrait mobile phones only (< 768px & portrait), pull camera back slightly
+    // so planets & the solar system are framed nicely without changing PC/laptop views.
+    if (state.size.width < 768 && state.size.width < state.size.height) {
+      const aspect = state.size.width / Math.max(1, state.size.height);
+      const portraitPull = THREE.MathUtils.clamp((0.8 - aspect) * 6.5, 0, 2.8) * (1 - ib);
+      _tmpCam.z += portraitPull;
+    }
+
     if (ib > 0.001) {
       _tmpCam.lerp(_inspectCam, ib);
       _tmpLook.lerp(_inspectLook, ib);

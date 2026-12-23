@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ChevronLeft, ChevronRight, ArrowUpRight, Pause, Play } from 'lucide-react';
 
 export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night' }) => {
   const isDay = themeMode === 'day';
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const touchStartRef = useRef({ x: 0, y: 0 });
   const total = projects.length;
 
   const goNext = useCallback(() => {
@@ -14,6 +15,21 @@ export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night
   const goPrev = useCallback(() => {
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [total]);
+
+  const handleTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
 
   useEffect(() => {
     if (!active || isPaused) return;
@@ -28,6 +44,8 @@ export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night
       className="w-full max-w-[548px] select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
     >
       {/* Sleek Editorial Showcase Frame (Deep Wine + Blush) */}
       <div
@@ -80,7 +98,7 @@ export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night
               type="button"
               onClick={goPrev}
               aria-label="Previous project"
-              className={`p-1.5 border transition-colors ${
+              className={`p-1.5 max-md:p-2 border transition-colors ${
                 isDay
                   ? 'bg-[#FFF6F8]/90 border-[#4A0F24]/25 text-[#4A0F24] hover:border-[#4A0F24] hover:bg-[#FFEAEE]'
                   : 'bg-[#1D0008]/80 border-white/15 hover:border-blush text-white hover:text-blush'
@@ -92,7 +110,7 @@ export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night
               type="button"
               onClick={goNext}
               aria-label="Next project"
-              className={`p-1.5 border transition-colors ${
+              className={`p-1.5 max-md:p-2 border transition-colors ${
                 isDay
                   ? 'bg-[#FFF6F8]/90 border-[#4A0F24]/25 text-[#4A0F24] hover:border-[#4A0F24] hover:bg-[#FFEAEE]'
                   : 'bg-[#1D0008]/80 border-white/15 hover:border-blush text-white hover:text-blush'
@@ -104,7 +122,7 @@ export const ProjectsCarousel3D = ({ projects, active = true, themeMode = 'night
               type="button"
               onClick={() => setIsPaused((p) => !p)}
               aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
-              className={`p-1.5 border transition-colors ${
+              className={`p-1.5 max-md:p-2 border transition-colors ${
                 isDay
                   ? 'bg-[#FFF6F8]/90 border-[#4A0F24]/25 text-[#6E3B49] hover:border-[#4A0F24] hover:text-[#4A0F24]'
                   : 'bg-[#1D0008]/80 border-white/15 hover:border-rose text-text-muted hover:text-rose'

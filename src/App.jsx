@@ -487,7 +487,7 @@ export default function App() {
             panelRefs.current[0] = el;
           }}
           aria-label="Hero"
-          className="scrim-hero absolute inset-0 flex flex-col px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-hero absolute inset-0 flex flex-col px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 1, visibility: 'visible', pointerEvents: 'auto' }}
         >
           {/* Full-backdrop interactive surface: click any planet/Sun to focus outer surface, drag to orbit (never blocks wheel!) */}
@@ -498,7 +498,7 @@ export default function App() {
             onPointerUp={onHeroDragUp}
             onPointerCancel={onHeroDragUp}
             title="Click any planet to focus on its surface, or drag to orbit"
-            className="absolute inset-0 z-0 cursor-grab active:cursor-grabbing"
+            className="absolute inset-0 z-0 cursor-grab active:cursor-grabbing max-md:touch-pan-y"
           />
 
           {/* Clean, Aligned Hero Name & Quick-Focus Solar System Strip */}
@@ -589,7 +589,7 @@ export default function App() {
             panelRefs.current[1] = el;
           }}
           aria-label="About Me — Earth"
-          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <div className="my-auto w-full max-w-[548px]">
@@ -685,7 +685,7 @@ export default function App() {
             panelRefs.current[2] = el;
           }}
           aria-label="Skills — Saturn"
-          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <div className="my-auto w-full max-w-[548px]">
@@ -883,7 +883,7 @@ export default function App() {
             panelRefs.current[3] = el;
           }}
           aria-label="Projects — Mars"
-          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <div className="my-auto w-full max-w-[548px]">
@@ -926,7 +926,7 @@ export default function App() {
             panelRefs.current[4] = el;
           }}
           aria-label="Global Intelligence — Jupiter"
-          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <GlobalIntelSection
@@ -944,7 +944,7 @@ export default function App() {
             panelRefs.current[5] = el;
           }}
           aria-label="Advanced Technology and Future-Ready Skills — Uranus"
-          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-left absolute inset-0 flex flex-col items-start px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           <AdvancedTechSection
@@ -961,7 +961,7 @@ export default function App() {
             panelRefs.current[6] = el;
           }}
           aria-label="Contact — Neptune"
-          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] sm:pt-[118px] pb-[84px] sm:pb-[92px] overflow-y-auto"
+          className="scrim-right absolute inset-0 flex flex-col items-end px-5 sm:px-8 lg:px-[5vw] pt-[104px] max-md:pt-[98px] sm:pt-[118px] pb-[84px] max-md:pb-[calc(88px+env(safe-area-inset-bottom))] sm:pb-[92px] overflow-y-auto"
           style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none' }}
         >
           {/* Vertically Centered Right Contact CTA Block (identical column alignment to Saturn & Jupiter) */}
@@ -1077,7 +1077,7 @@ export default function App() {
          ==================================================================== */}
       <header
         role="banner"
-        className={`fixed top-0 left-0 right-0 z-50 px-5 sm:px-8 lg:px-[5vw] py-3.5 sm:py-4 flex items-center justify-end pointer-events-none gap-3 transition-opacity duration-300 ${
+        className={`fixed top-0 left-0 right-0 z-50 px-5 sm:px-8 lg:px-[5vw] py-3.5 max-md:pt-[calc(0.85rem+env(safe-area-inset-top))] sm:py-4 flex items-center justify-end pointer-events-none gap-3 transition-opacity duration-300 ${
           inspectedPlanet ? 'opacity-0' : 'opacity-100'
         }`}
       >
@@ -1144,7 +1144,7 @@ export default function App() {
             type="button"
             onClick={cycleCompanion}
             title="Switch cursor companion (Penguin / Antarctic / Ghost / Off)"
-            className={`px-3 py-1.5 transition-colors whitespace-nowrap ${
+            className={`hidden md:block px-3 py-1.5 transition-colors whitespace-nowrap ${
               companionMode === 'antarctic'
                 ? isDay
                   ? 'text-[#0E6A73] hover:text-[#4A0F24]'
@@ -1170,14 +1170,14 @@ export default function App() {
          ==================================================================== */}
       <nav
         aria-label="Direct Orbital Navigation"
-        className={`fixed z-[60] right-5 sm:right-8 lg:right-[5vw] left-5 sm:left-auto top-[52px] sm:top-[60px] flex items-center justify-end gap-1.5 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 transition-opacity duration-300 ${
+        className={`fixed z-[60] right-5 sm:right-8 lg:right-[5vw] left-5 sm:left-auto top-[52px] max-md:top-[calc(54px+env(safe-area-inset-top))] sm:top-[60px] flex items-center justify-end gap-1.5 max-md:gap-1 overflow-visible sm:overflow-visible pb-1 sm:pb-0 transition-opacity duration-300 ${
           inspectedPlanet ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
         }`}
       >
         {/* Sectors Dropdown */}
         <details ref={detailsRef} className="relative shrink-0">
           <summary
-            className={`list-none cursor-pointer px-3 py-1.5 border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase select-none transition-colors ${
+            className={`list-none cursor-pointer px-3 max-md:px-2 py-1.5 border backdrop-blur-md font-mono text-[10px] max-md:text-[9px] font-semibold tracking-[0.16em] max-md:tracking-[0.1em] uppercase select-none transition-colors ${
               isDay
                 ? 'border-[#4A0F24]/30 bg-[#FFF6F8]/90 text-[#4A0F24] hover:border-[#4A0F24] hover:bg-[#FFEAEE]'
                 : 'border-blush/55 bg-[#1D0008]/90 text-blush-light hover:border-blush hover:text-white'
@@ -1186,7 +1186,7 @@ export default function App() {
             SECTORS ▾
           </summary>
           <div
-            className={`absolute right-0 mt-1.5 w-60 border backdrop-blur-xl py-1.5 ${
+            className={`absolute max-md:fixed max-md:left-5 max-md:right-5 max-md:top-[calc(90px+env(safe-area-inset-top))] max-md:w-auto right-0 mt-1.5 w-60 border backdrop-blur-xl py-1.5 ${
               isDay
                 ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/95 shadow-[0_16px_44px_rgba(74,15,36,0.16)]'
                 : 'border-blush/30 bg-[#4A0F24]/95 shadow-[0_16px_44px_rgba(0,0,0,0.78)]'
@@ -1226,7 +1226,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(3)}
-          className={`shrink-0 px-3 py-1.5 border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors ${
+          className={`shrink-0 px-3 max-md:px-2 py-1.5 border backdrop-blur-md font-mono text-[10px] max-md:text-[9px] font-semibold tracking-[0.16em] max-md:tracking-[0.1em] uppercase transition-colors ${
             isDay
               ? 'border-[#4A0F24]/25 bg-white/85 text-[#4A0F24] hover:border-[#8F2D49] hover:text-[#8F2D49]'
               : 'border-white/18 bg-[#1D0008]/85 text-text-main hover:border-rose hover:text-rose'
@@ -1238,7 +1238,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(5)}
-          className={`shrink-0 px-3 py-1.5 border backdrop-blur-md font-mono text-[10px] font-semibold tracking-[0.16em] uppercase transition-colors ${
+          className={`shrink-0 px-3 max-md:px-2 py-1.5 border backdrop-blur-md font-mono text-[10px] max-md:text-[9px] font-semibold tracking-[0.16em] max-md:tracking-[0.1em] uppercase transition-colors ${
             isDay
               ? 'border-[#4A0F24]/25 bg-white/85 text-[#4A0F24] hover:border-[#8F2D49] hover:text-[#8F2D49]'
               : 'border-white/18 bg-[#1D0008]/85 text-text-main hover:border-blush hover:text-blush-light'
@@ -1250,7 +1250,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => scrollToStation(6)}
-          className="shrink-0 px-3.5 py-1.5 bg-kelly hover:bg-kelly-light font-mono text-[10px] font-bold tracking-[0.16em] text-[#4A0F24] uppercase transition-colors shadow-[0_0_20px_rgba(45,201,42,0.38)]"
+          className="shrink-0 px-3.5 max-md:px-2.5 py-1.5 bg-kelly hover:bg-kelly-light font-mono text-[10px] max-md:text-[9px] font-bold tracking-[0.16em] max-md:tracking-[0.1em] text-[#4A0F24] uppercase transition-colors shadow-[0_0_20px_rgba(45,201,42,0.38)]"
         >
           CONTACT ↗
         </button>

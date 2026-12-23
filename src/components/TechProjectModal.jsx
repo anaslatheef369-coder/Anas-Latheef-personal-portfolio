@@ -71,7 +71,7 @@ export const TechProjectModal = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${project.title} — Real-World Project Workbench`}
-      className={`fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 lg:p-8 backdrop-blur-xl ${
+      className={`fixed inset-0 z-[80] flex items-center justify-center p-3 max-md:p-2 sm:p-5 lg:p-8 backdrop-blur-xl ${
         isDay ? 'bg-[#FFF6F8]/88' : 'bg-[#090002]/92'
       }`}
       onClick={(e) => {
@@ -79,7 +79,7 @@ export const TechProjectModal = ({
       }}
     >
       <div
-        className={`relative w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border overflow-hidden ${
+        className={`relative w-full max-w-6xl max-h-[92vh] max-md:max-h-[92dvh] flex flex-col rounded-2xl border overflow-hidden ${
           isDay
             ? 'border-[#4A0F24]/25 bg-gradient-to-b from-[#FFF6F8] via-[#FFF1F4] to-[#FFEAEE] shadow-[0_28px_80px_rgba(74,15,36,0.22)]'
             : 'border-blush/40 bg-[#1D0008] bg-gradient-to-b from-[#4A0F24] via-[#2A0010] to-[#130004] shadow-[0_28px_96px_rgba(0,0,0,0.96)]'

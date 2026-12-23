@@ -651,7 +651,7 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
             </p>
 
             {/* Scrollable Compact Stack of Expandable Tech Cards */}
-            <div className="space-y-2 max-h-[290px] sm:max-h-[320px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[290px] max-md:max-h-[42dvh] sm:max-h-[320px] overflow-y-auto pr-1">
               {inlineTechs.map((tech) => (
                 <TechnologyCard
                   key={tech.id}
@@ -897,7 +897,7 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
             role="dialog"
             aria-modal="true"
             aria-label="Advanced Technology and Future-Ready Skills Explorer"
-            className={`fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 lg:p-8 backdrop-blur-xl ${
+            className={`fixed inset-0 z-[70] flex items-center justify-center p-3 max-md:p-2 sm:p-6 lg:p-8 backdrop-blur-xl ${
               isDay ? 'bg-[#FFF6F8]/88' : 'bg-[#0C0002]/92'
             }`}
             onClick={(e) => {
@@ -905,7 +905,7 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
             }}
           >
             <div
-              className={`relative w-full max-w-7xl max-h-[90vh] flex flex-col rounded-2xl border overflow-hidden ${
+              className={`relative w-full max-w-7xl max-h-[90vh] max-md:max-h-[92dvh] flex flex-col rounded-2xl border overflow-hidden ${
                 isDay
                   ? 'border-[#4A0F24]/25 bg-gradient-to-b from-[#FFF6F8] via-[#FFF1F4] to-[#FFEAEE] shadow-[0_28px_80px_rgba(74,15,36,0.18)]'
                   : 'border-blush/35 bg-[#1D0008] bg-gradient-to-b from-[#4A0F24] via-[#300012] to-[#130004] shadow-[0_28px_90px_rgba(0,0,0,0.95)]'
@@ -953,7 +953,7 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
                   </h2>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap max-md:flex-nowrap max-md:overflow-x-auto max-md:w-full max-md:pb-1 mobile-no-scrollbar items-center gap-2">
                   {VIEW_TABS.map((tab) => {
                     const Icon = tab.icon;
                     const isSel = modalTab === tab.id;
@@ -1053,7 +1053,7 @@ export const AdvancedTechSection = ({ onModalToggle, themeMode = 'night' }) => {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search RAG, n8n, AWS, RFID..."
-                        className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs font-mono outline-none transition-colors ${
+                        className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs max-md:text-base font-mono outline-none transition-colors ${
                           isDay
                             ? 'bg-white border-[#4A0F24]/25 focus:border-[#4A0F24] text-[#4A0F24] placeholder:text-[#6E3B49]/70'
                             : 'bg-[#1D0008] border-white/15 focus:border-blush text-white placeholder:text-text-muted/60'

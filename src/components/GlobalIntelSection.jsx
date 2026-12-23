@@ -370,7 +370,7 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
             role="dialog"
             aria-modal="true"
             aria-label="Global Intelligence Desk"
-            className={`fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 lg:p-10 backdrop-blur-xl ${
+            className={`fixed inset-0 z-[70] flex items-center justify-center p-4 max-md:p-2 sm:p-6 lg:p-10 backdrop-blur-xl ${
               isDay ? 'bg-[#FFF6F8]/85' : 'bg-[#0C0002]/90'
             }`}
             onClick={(e) => {
@@ -378,7 +378,7 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
             }}
           >
             <div
-              className={`relative w-full max-w-6xl max-h-[88vh] flex flex-col rounded-2xl border overflow-hidden ${
+              className={`relative w-full max-w-6xl max-h-[88vh] max-md:max-h-[92dvh] flex flex-col rounded-2xl border overflow-hidden ${
                 isDay
                   ? 'border-[#4A0F24]/25 bg-gradient-to-b from-[#FFF6F8] via-[#FFF1F4] to-[#FFEAEE] shadow-[0_28px_80px_rgba(74,15,36,0.18)]'
                   : 'border-blush/35 bg-[#1D0008] bg-gradient-to-b from-[#4A0F24] via-[#300012] to-[#130004] shadow-[0_28px_90px_rgba(0,0,0,0.95)]'
@@ -520,7 +520,7 @@ export const GlobalIntelSection = ({ active = false, onModalToggle, themeMode = 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter tariffs, freight, AI, ERP..."
-                    className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs font-mono outline-none transition-colors ${
+                    className={`w-full pl-8 pr-3 py-1.5 border rounded text-xs max-md:text-base font-mono outline-none transition-colors ${
                       isDay
                         ? 'bg-white border-[#4A0F24]/25 focus:border-[#4A0F24] text-[#4A0F24] placeholder:text-[#6E3B49]/70'
                         : 'bg-[#1D0008] border-white/15 focus:border-blush text-white placeholder:text-text-muted/60'

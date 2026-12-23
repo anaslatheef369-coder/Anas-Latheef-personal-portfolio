@@ -153,6 +153,31 @@ export const PlanetFocusOverlay = ({
     dragRef.current.active = false;
   };
 
+  // Two-finger pinch-to-zoom for mobile touchscreens (no effect on PC/laptop mouse)
+  const onStageTouchStart = (e) => {
+    if (e.touches.length === 2) {
+      dragRef.current.active = false;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      dragRef.current.pinchDist = Math.hypot(dx, dy);
+      setAutoSpin(false);
+    }
+  };
+  const onStageTouchMove = (e) => {
+    if (e.touches.length === 2 && dragRef.current.pinchDist > 0) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const scale = dist / dragRef.current.pinchDist;
+      dragRef.current.pinchDist = dist;
+      const curr = focusZoomRef ? focusZoomRef.current : initZoom;
+      applyZoom(curr * scale);
+    }
+  };
+  const onStageTouchEnd = () => {
+    dragRef.current.pinchDist = 0;
+  };
+
   const LightIcon = LIGHT_MODES[lightModeIdx].icon;
 
   return (
@@ -168,12 +193,16 @@ export const PlanetFocusOverlay = ({
         onPointerMove={onStageMove}
         onPointerUp={onStageUp}
         onPointerCancel={onStageUp}
+        onTouchStart={onStageTouchStart}
+        onTouchMove={onStageTouchMove}
+        onTouchEnd={onStageTouchEnd}
+        onTouchCancel={onStageTouchEnd}
         title="Drag 360° to inspect · Scroll to zoom in"
-        className="absolute inset-0 z-0 pointer-events-auto cursor-grab active:cursor-grabbing"
+        className="absolute inset-0 z-0 pointer-events-auto cursor-grab active:cursor-grabbing max-md:touch-none"
       />
 
       {/* TOP EDGE BAR: Back + Minimal Single-Line Planet Label + Compact Controls */}
-      <div className="relative z-20 flex items-center justify-between px-4 sm:px-7 lg:px-[4vw] pt-4 sm:pt-5 pointer-events-none gap-2">
+      <div className="relative z-20 flex items-center justify-between px-4 sm:px-7 lg:px-[4vw] pt-4 max-md:pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-5 pointer-events-none gap-2">
         <button
           type="button"
           onClick={onClose}
@@ -297,7 +326,7 @@ export const PlanetFocusOverlay = ({
       </div>
 
       {/* BOTTOM EDGE BAR: Compact 9-Body Switcher + Subtle Hint */}
-      <div className="relative z-20 px-4 sm:px-8 pb-4 pt-2 pointer-events-none flex flex-col items-center gap-2">
+      <div className="relative z-20 px-4 sm:px-8 pb-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none flex flex-col items-center gap-2">
         <div
           className={`hidden sm:block px-2.5 py-0.5 rounded-full backdrop-blur-sm font-mono text-[9.5px] tracking-[0.18em] uppercase ${
             isDay
@@ -308,7 +337,7 @@ export const PlanetFocusOverlay = ({
           Drag 360° · Scroll to Zoom · ← / → Switch Planet
         </div>
         <div
-          className={`pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-full border backdrop-blur-xl overflow-x-auto max-w-full ${
+          className={`pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-full border backdrop-blur-xl overflow-x-auto mobile-no-scrollbar max-w-full ${
             isDay
               ? 'border-[#4A0F24]/20 bg-[#FFF6F8]/90 shadow-[0_12px_36px_rgba(74,15,36,0.14)]'
               : 'border-blush/30 bg-[#130004]/90 shadow-[0_12px_36px_rgba(0,0,0,0.75)]'

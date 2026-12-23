@@ -107,7 +107,7 @@ export const PlanetNav = ({
   return (
     <nav
       aria-label="Planetary Orbital Progress Rail"
-      className={`fixed bottom-0 left-0 right-0 z-40 h-[74px] pointer-events-none select-none flex items-center transition-opacity duration-300 ${
+      className={`fixed bottom-0 left-0 right-0 z-40 h-[74px] max-md:h-[calc(74px+env(safe-area-inset-bottom))] max-md:pb-[env(safe-area-inset-bottom)] pointer-events-none select-none flex items-center transition-opacity duration-300 ${
         hidden ? 'opacity-0' : 'opacity-100'
       }`}
       style={{
